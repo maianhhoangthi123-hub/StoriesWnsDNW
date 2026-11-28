@@ -25,6 +25,7 @@ let progressItem = null;
 let activeStoryId = null;
 let activeChapterIndex = 0;
 let chapterEditingIndex = -1;
+let chapterSortMode = false;
 let editingCharId = null;
 let charImage = '';
 
@@ -250,6 +251,7 @@ function openStoryDetail(id) {
     editItem(story.id);
   };
 
+  chapterSortMode = false;
   resetChapterForm();
   renderChapterGrid();
   closeCharModal();
@@ -260,17 +262,32 @@ function openStoryDetail(id) {
 function renderChapterGrid() {
   const story = getStory();
   const container = $('detailChapterList'), emptyMsg = $('emptyChapterMsg');
-  const hint = $('chapterDragHint');
-  if (!story || !story.chapters.length) { container.innerHTML = ''; emptyMsg.style.display = 'block'; hint.style.display = 'none'; return; }
+  const n = story ? story.chapters.length : 0;
+  if (n < 2) chapterSortMode = false; // ít hơn 2 chương thì không cần sắp xếp
+
+  const sortBtn = $('toggleSortChaptersBtn');
+  sortBtn.disabled = n < 2;
+  sortBtn.classList.toggle('is-active', chapterSortMode);
+  sortBtn.textContent = chapterSortMode ? '✅ Xong sắp xếp' : '↕️ Sắp xếp chương';
+  $('chapterDragHint').style.display = chapterSortMode ? 'block' : 'none';
+  container.classList.toggle('sort-mode', chapterSortMode);
+
+  if (!n) { container.innerHTML = ''; emptyMsg.style.display = 'block'; return; }
   emptyMsg.style.display = 'none';
-  const canSort = story.chapters.length > 1;
-  hint.style.display = canSort ? 'block' : 'none';
-  container.innerHTML = story.chapters.map((ch, i) => `
+
+  container.innerHTML = story.chapters.map((ch, i) => chapterSortMode
+    ? `
     <div class="chapter-item-card" data-i="${i}">
-      ${canSort ? '<span class="chapter-drag-handle" role="button" tabindex="0" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí chương"></span>' : ''}
+      <span class="chapter-drag-handle" role="button" tabindex="0" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí chương"></span>
+      <span class="chapter-name-btn chapter-name-static">#${i + 1}. ${escapeHtml(ch.title)}</span>
+      <div class="chapter-actions">
+        <button type="button" class="btn-secondary" data-act="move" data-i="${i}" title="Nhập số vị trí mới cho chương này">🔢 Vị trí</button>
+      </div>
+    </div>`
+    : `
+    <div class="chapter-item-card" data-i="${i}">
       <button type="button" class="chapter-name-btn" data-act="read" data-i="${i}" title="Bấm để đọc chương này">📖 #${i + 1}. ${escapeHtml(ch.title)}</button>
       <div class="chapter-actions">
-        ${canSort ? `<button type="button" class="btn-secondary" data-act="move" data-i="${i}" title="Chuyển chương này đến vị trí số khác">↕️</button>` : ''}
         <button type="button" class="btn-secondary" data-act="edit" data-i="${i}">✏️ Sửa</button>
         <button type="button" class="btn-delete" data-act="del" data-i="${i}">🗑️</button>
       </div>
@@ -861,7 +878,15 @@ function init() {
 
   // Chi tiết truyện
   $('backToHomeBtn').addEventListener('click', () => showView('home'));
-  $('toggleAddChapterBtn').addEventListener('click', () => toggleChapterForm());
+  $('toggleAddChapterBtn').addEventListener('click', () => {
+    if (chapterSortMode) { chapterSortMode = false; renderChapterGrid(); }
+    toggleChapterForm();
+  });
+  $('toggleSortChaptersBtn').addEventListener('click', () => {
+    chapterSortMode = !chapterSortMode;
+    if (chapterSortMode) resetChapterForm(); // đóng form thêm/sửa chương để khỏi lệch vị trí
+    renderChapterGrid();
+  });
   $('chapterForm').addEventListener('submit', handleChapterSubmit);
   $('cancelChapterEditBtn').addEventListener('click', resetChapterForm);
   $('detailChapterList').addEventListener('click', e => {
