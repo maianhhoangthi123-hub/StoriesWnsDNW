@@ -58,24 +58,157 @@ document.addEventListener('error', e => {
 }, true);
 
 // ===== LƯU / TẢI / SAO LƯU =====
-function loadData() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const p = JSON.parse(raw);
-      data.stories = normalizeStories(p.stories);
-      data.games = p.games || [];
-    }
-    const h = localStorage.getItem(HISTORY_KEY);
-    if (h) historyData = JSON.parse(h);
-  } catch (e) { console.error('Lỗi đọc dữ liệu:', e); }
+// Dữ liệu được lưu trong IndexedDB (dung lượng lớn hơn localStorage rất nhiều).
+// Lần đầu mở bản này, nếu còn dữ liệu cũ trong localStorage thì tự chuyển sang IndexedDB
+// và GIỮ NGUYÊN bản cũ làm dự phòng. Nếu trình duyệt không dùng được IndexedDB thì
+// tự quay về localStorage như trước.
+const DB_NAME = 'archive_db', DB_STORE = 'kv';
+let db = null;            // null = đang dùng localStorage (dự phòng)
+let migratedNow = false;  // true nếu lần mở này vừa chuyển dữ liệu từ localStorage
+let lastSaveAlert = 0;
+let storageTimer = 0;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('Trình duyệt không hỗ trợ IndexedDB')); return; }
+    let req;
+    try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('IndexedDB đang bị chặn bởi tab khác'));
+  });
 }
 
-function saveData() {
+function idbRead(keys) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly'), st = tx.objectStore(DB_STORE), out = {};
+    keys.forEach(k => { const r = st.get(k); r.onsuccess = () => { out[k] = r.result; }; });
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('Lỗi đọc IndexedDB'));
+  });
+}
+
+function idbWrite(entries) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite'), st = tx.objectStore(DB_STORE);
+    Object.entries(entries).forEach(([k, v]) => st.put(v, k));
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('Lỗi ghi IndexedDB'));
+  });
+}
+
+function readLegacy() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyData));
-  } catch (e) { alert('Bộ nhớ đầy! Không thể lưu thêm dữ liệu hoặc ảnh/nội dung quá lớn.'); }
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const h = localStorage.getItem(HISTORY_KEY);
+    return { data: JSON.parse(raw), history: h ? JSON.parse(h) : [] };
+  } catch (e) { console.error('Lỗi đọc dữ liệu cũ:', e); return null; }
+}
+
+async function loadData() {
+  let stored = {};
+  try { db = await openDB(); }
+  catch (e) { console.warn('Không dùng được IndexedDB, dùng localStorage dự phòng:', e); db = null; }
+
+  if (db) {
+    try {
+      stored = await idbRead([STORAGE_KEY, HISTORY_KEY]);
+      if (stored[STORAGE_KEY] === undefined) {
+        // IndexedDB còn trống: chuyển dữ liệu cũ từ localStorage sang (nếu có)
+        const legacy = readLegacy();
+        if (legacy) {
+          await idbWrite({ [STORAGE_KEY]: legacy.data, [HISTORY_KEY]: legacy.history });
+          const check = await idbRead([STORAGE_KEY, HISTORY_KEY]);
+          if (JSON.stringify(check[STORAGE_KEY]) !== JSON.stringify(legacy.data) ||
+              JSON.stringify(check[HISTORY_KEY]) !== JSON.stringify(legacy.history)) {
+            throw new Error('Dữ liệu sau khi chuyển không khớp bản gốc');
+          }
+          stored = check;
+          migratedNow = true;
+        }
+      }
+    } catch (e) {
+      console.error('IndexedDB gặp lỗi, quay về localStorage:', e);
+      alert('Không đọc/ghi được IndexedDB nên tạm dùng bộ nhớ cũ (localStorage). Dữ liệu của bạn vẫn còn nguyên.');
+      db = null;
+      migratedNow = false;
+    }
+  }
+
+  if (!db) {
+    const legacy = readLegacy();
+    stored = legacy ? { [STORAGE_KEY]: legacy.data, [HISTORY_KEY]: legacy.history } : {};
+  }
+
+  const p = stored[STORAGE_KEY];
+  if (p) {
+    data.stories = normalizeStories(p.stories);
+    data.games = p.games || [];
+  }
+  if (Array.isArray(stored[HISTORY_KEY])) historyData = stored[HISTORY_KEY];
+}
+
+function reportSaveError(e) {
+  console.error('Lỗi lưu dữ liệu:', e);
+  if (Date.now() - lastSaveAlert < 3000) return;
+  lastSaveAlert = Date.now();
+  const full = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
+  alert(full
+    ? 'Bộ nhớ đầy! Không thể lưu thêm dữ liệu hoặc ảnh/nội dung quá lớn. Hãy bấm 📤 Sao lưu rồi xóa bớt dữ liệu.'
+    : 'Không lưu được dữ liệu! Hãy bấm 📤 Sao lưu để giữ bản dự phòng.');
+}
+
+function persist(keys) {
+  const snapshot = {
+    [STORAGE_KEY]: () => ({ stories: data.stories, games: data.games }),
+    [HISTORY_KEY]: () => historyData
+  };
+  if (db) {
+    const entries = {};
+    keys.forEach(k => { entries[k] = snapshot[k](); });
+    idbWrite(entries)
+      .catch(async e => {
+        // Một số trình duyệt (Safari) tự đóng kết nối khi nền: mở lại rồi ghi lại một lần
+        if (e && e.name === 'InvalidStateError') {
+          try { db = await openDB(); await idbWrite(entries); return; } catch (e2) { e = e2; }
+        }
+        throw e;
+      })
+      .then(scheduleStorageInfo)
+      .catch(reportSaveError);
+  } else {
+    try { keys.forEach(k => localStorage.setItem(k, JSON.stringify(snapshot[k]()))); }
+    catch (e) { reportSaveError(e); }
+  }
+}
+
+function saveData() { persist([STORAGE_KEY, HISTORY_KEY]); }   // truyện + game + lịch sử
+function saveHistory() { persist([HISTORY_KEY]); }              // chỉ lịch sử (nhẹ, dùng khi đang đọc)
+
+// Hiển thị dung lượng dữ liệu ở chân trang (tự đo từ dữ liệu, không phụ thuộc số liệu của trình duyệt)
+const fmtSize = b => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+function approxChars(v) {
+  if (typeof v === 'string') return v.length;
+  if (Array.isArray(v)) return v.reduce((n, x) => n + approxChars(x), 0);
+  if (v && typeof v === 'object') return Object.values(v).reduce((n, x) => n + approxChars(x), 0);
+  return 0;
+}
+function scheduleStorageInfo() { clearTimeout(storageTimer); storageTimer = setTimeout(updateStorageInfo, 800); }
+async function updateStorageInfo() {
+  const el = $('storageInfo');
+  if (!el) return;
+  const used = fmtSize(approxChars(data) + approxChars(historyData));
+  if (!db) { el.textContent = `💾 Đang lưu bằng localStorage (dự phòng) — dữ liệu khoảng ${used} / giới hạn khoảng 5 MB`; return; }
+  let text = `💾 Đang lưu bằng IndexedDB — dữ liệu khoảng ${used}`;
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const { quota } = await navigator.storage.estimate();
+      if (quota) text += ` (trình duyệt cho phép khoảng ${fmtSize(quota)})`;
+    }
+  } catch (e) { /* không lấy được hạn mức thì bỏ qua */ }
+  el.textContent = text;
 }
 
 function exportData() {
@@ -219,7 +352,7 @@ function upsertHistory(entry) {
   const idx = historyData.findIndex(h => same(h.itemId, entry.itemId));
   if (idx !== -1) historyData[idx] = { ...historyData[idx], ...entry, id: historyData[idx].id };
   else historyData.push({ id: generateId(), ...entry });
-  saveData();
+  saveHistory();
   renderHistory();
 }
 
@@ -827,14 +960,17 @@ function initRipple() {
 }
 
 // ===== KHỞI TẠO =====
-function init() {
-  loadData();
+async function init() {
+  await loadData();
   renderFilterRows();
   updateTitles();
   render();
   renderHistory();
   initRipple();
   initChapterDrag();
+  updateStorageInfo();
+  if (db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // xin trình duyệt đừng tự xóa dữ liệu
+  if (migratedNow) setTimeout(() => alert('✅ Đã chuyển dữ liệu sang kho lưu trữ mới (IndexedDB) — dung lượng lớn hơn nhiều.\nBản cũ trong localStorage vẫn được giữ lại làm dự phòng.'), 300);
 
   $('siteBrand').addEventListener('click', () => showView('home'));
   $('addForm').addEventListener('submit', handleSubmit);
@@ -954,7 +1090,7 @@ function init() {
   $('cancelProgressBtn').addEventListener('click', closeModal);
   $('saveProgressBtn').addEventListener('click', saveProgressAndOpen);
   $('clearHistoryBtn').addEventListener('click', () => {
-    if (confirm('Xóa TOÀN BỘ lịch sử?')) { historyData = []; saveData(); renderHistory(); }
+    if (confirm('Xóa TOÀN BỘ lịch sử?')) { historyData = []; saveHistory(); renderHistory(); }
   });
   $('historyList').addEventListener('click', e => {
     const b = e.target.closest('button[data-action]');
@@ -962,7 +1098,7 @@ function init() {
     if (b.dataset.action === 'continue-story') openReader(b.dataset.id, parseInt(b.dataset.chapter, 10) || 0);
     else if (b.dataset.action === 'delete-hist' && confirm('Xóa lịch sử của bộ này?')) {
       historyData = historyData.filter(h => !same(h.id, b.dataset.id));
-      saveData();
+      saveHistory();
       renderHistory();
     }
   });
