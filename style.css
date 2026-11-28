@@ -120,8 +120,12 @@ button:active:not(:disabled) { transform: scale(.97); }
 .chapter-actions button { padding: .3rem .6rem; font-size: .8rem; }
 
 /* ===== KÉO THẢ ĐỔI VỊ TRÍ CHƯƠNG ===== */
-.drag-hint { font-size: .85rem; color: #888; margin-bottom: 1rem; }
-.chapter-drag-handle { --dot: #777; flex: 0 0 auto; width: 32px; height: 36px; margin-right: 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background-color .2s; }
+.chapter-bar-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+#toggleSortChaptersBtn.is-active { background: #10b981; color: #fff; }
+#toggleSortChaptersBtn.is-active:hover { background: #059669; }
+.drag-hint { font-size: .88rem; color: #6ee7b7; background: rgba(16,185,129,.08); border-left: 3px solid #10b981; border-radius: 6px; padding: .6rem .9rem; margin-bottom: 1rem; line-height: 1.5; }
+.chapter-name-static:hover { color: #e0e0e0; }
+.chapter-drag-handle { --dot: #a78bfa; background: #25253b; flex: 0 0 auto; width: 40px; height: 44px; margin-right: 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background-color .2s; }
 .chapter-drag-handle::before { content: ''; width: 12px; height: 18px; background: radial-gradient(circle, var(--dot) 1.6px, transparent 1.8px) 0 0 / 6px 6px; }
 .chapter-drag-handle:hover, .chapter-drag-handle:focus-visible { --dot: #c4b5fd; background: #2d2d44; outline: none; }
 .chapter-item-card.is-drag-source { opacity: .35; border-style: dashed; border-color: #a78bfa; }
