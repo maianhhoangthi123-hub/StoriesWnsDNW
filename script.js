@@ -64,9 +64,12 @@ document.addEventListener('error', e => {
 // tự quay về localStorage như trước.
 const DB_NAME = 'archive_db', DB_STORE = 'kv';
 let db = null;            // null = đang dùng localStorage (dự phòng)
-let migratedNow = false;  // true nếu lần mở này vừa chuyển dữ liệu từ localStorage
+let startupNotice = '';   // thông báo hiện một lần sau khi mở trang (chuyển dữ liệu / IndexedDB lỗi)
+let dbError = '';         // lý do không dùng được IndexedDB (nếu có)
 let lastSaveAlert = 0;
 let storageTimer = 0;
+
+const describeError = e => (e ? `${e.name || 'Error'}${e.message ? ': ' + e.message : ''}` : 'không rõ');
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -110,7 +113,7 @@ function readLegacy() {
 async function loadData() {
   let stored = {};
   try { db = await openDB(); }
-  catch (e) { console.warn('Không dùng được IndexedDB, dùng localStorage dự phòng:', e); db = null; }
+  catch (e) { console.warn('Không dùng được IndexedDB, dùng localStorage dự phòng:', e); db = null; dbError = describeError(e); }
 
   if (db) {
     try {
@@ -126,14 +129,14 @@ async function loadData() {
             throw new Error('Dữ liệu sau khi chuyển không khớp bản gốc');
           }
           stored = check;
-          migratedNow = true;
+          startupNotice = '✅ Đã chuyển dữ liệu sang kho lưu trữ mới (IndexedDB) — dung lượng lớn hơn nhiều.\nBản cũ trong localStorage vẫn được giữ lại làm dự phòng.';
         }
       }
     } catch (e) {
       console.error('IndexedDB gặp lỗi, quay về localStorage:', e);
-      alert('Không đọc/ghi được IndexedDB nên tạm dùng bộ nhớ cũ (localStorage). Dữ liệu của bạn vẫn còn nguyên.');
       db = null;
-      migratedNow = false;
+      dbError = describeError(e);
+      startupNotice = `Không đọc/ghi được IndexedDB (${dbError}) nên tạm dùng localStorage (giới hạn khoảng 5 MB). Dữ liệu của bạn vẫn còn nguyên.`;
     }
   }
 
@@ -155,9 +158,14 @@ function reportSaveError(e) {
   if (Date.now() - lastSaveAlert < 3000) return;
   lastSaveAlert = Date.now();
   const full = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
-  alert(full
-    ? 'Bộ nhớ đầy! Không thể lưu thêm dữ liệu hoặc ảnh/nội dung quá lớn. Hãy bấm 📤 Sao lưu rồi xóa bớt dữ liệu.'
-    : 'Không lưu được dữ liệu! Hãy bấm 📤 Sao lưu để giữ bản dự phòng.');
+  const where = db ? 'IndexedDB' : 'localStorage';
+  const size = fmtSize(approxChars(data) + approxChars(historyData));
+  let msg = full
+    ? `Bộ nhớ đầy! (đang lưu bằng ${where}, dữ liệu khoảng ${size})`
+    : `Không lưu được dữ liệu! (${where}: ${describeError(e)})`;
+  if (!db) msg += `\n\nĐang phải dùng localStorage (giới hạn khoảng 5 MB) vì IndexedDB không dùng được: ${dbError || 'không rõ lý do'}.`;
+  else if (full) msg += '\n\nTrình duyệt đang giới hạn dung lượng cho trang này (xem dòng 💾 ở cuối trang).';
+  alert(msg + '\n\nHãy bấm 📤 Sao lưu ngay để giữ bản dự phòng.');
 }
 
 function persist(keys) {
@@ -200,7 +208,7 @@ async function updateStorageInfo() {
   const el = $('storageInfo');
   if (!el) return;
   const used = fmtSize(approxChars(data) + approxChars(historyData));
-  if (!db) { el.textContent = `💾 Đang lưu bằng localStorage (dự phòng) — dữ liệu khoảng ${used} / giới hạn khoảng 5 MB`; return; }
+  if (!db) { el.textContent = `💾 Đang lưu bằng localStorage (dự phòng) — dữ liệu khoảng ${used} / giới hạn khoảng 5 MB` + (dbError ? ` — IndexedDB không dùng được: ${dbError}` : ''); return; }
   let text = `💾 Đang lưu bằng IndexedDB — dữ liệu khoảng ${used}`;
   try {
     if (navigator.storage && navigator.storage.estimate) {
@@ -970,7 +978,11 @@ async function init() {
   initChapterDrag();
   updateStorageInfo();
   if (db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // xin trình duyệt đừng tự xóa dữ liệu
-  if (migratedNow) setTimeout(() => alert('✅ Đã chuyển dữ liệu sang kho lưu trữ mới (IndexedDB) — dung lượng lớn hơn nhiều.\nBản cũ trong localStorage vẫn được giữ lại làm dự phòng.'), 300);
+  let notice = startupNotice;
+  if (!db && !notice && approxChars(data) + approxChars(historyData) > 3 * 1048576) {
+    notice = `Trang đang lưu bằng localStorage (giới hạn khoảng 5 MB) vì IndexedDB không dùng được: ${dbError || 'không rõ lý do'}.\nDữ liệu hiện khoảng ${fmtSize(approxChars(data) + approxChars(historyData))}, sắp đầy. Hãy bấm 📤 Sao lưu, rồi thử mở trang bằng trình duyệt khác (Chrome, Edge, Firefox bản mới) hoặc đặt trang lên một địa chỉ web (http/https).`;
+  }
+  if (notice) setTimeout(() => alert(notice), 300);
 
   $('siteBrand').addEventListener('click', () => showView('home'));
   $('addForm').addEventListener('submit', handleSubmit);
