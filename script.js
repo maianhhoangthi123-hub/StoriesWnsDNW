@@ -270,6 +270,7 @@ function renderChapterGrid() {
       ${canSort ? '<span class="chapter-drag-handle" role="button" tabindex="0" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí chương"></span>' : ''}
       <button type="button" class="chapter-name-btn" data-act="read" data-i="${i}" title="Bấm để đọc chương này">📖 #${i + 1}. ${escapeHtml(ch.title)}</button>
       <div class="chapter-actions">
+        ${canSort ? `<button type="button" class="btn-secondary" data-act="move" data-i="${i}" title="Chuyển chương này đến vị trí số khác">↕️</button>` : ''}
         <button type="button" class="btn-secondary" data-act="edit" data-i="${i}">✏️ Sửa</button>
         <button type="button" class="btn-delete" data-act="del" data-i="${i}">🗑️</button>
       </div>
@@ -355,6 +356,18 @@ function moveChapter(from, to, keepFocus = false) {
     const hd = $('detailChapterList').querySelector(`.chapter-item-card[data-i="${to}"] .chapter-drag-handle`);
     if (hd) hd.focus();
   }
+}
+
+// Nhập số vị trí mới (tính từ 1) cho một chương, VD: chương #7 -> nhập 4 để thành 1,2,3,7,4,5,6
+function promptMoveChapter(i) {
+  const story = getStory();
+  if (!story || !story.chapters[i]) return;
+  const n = story.chapters.length;
+  const input = prompt(`Chuyển "${story.chapters[i].title}" (đang ở vị trí ${i + 1}) đến vị trí số mấy? (1 - ${n})`, String(i + 1));
+  if (input === null) return;
+  const pos = parseInt(input, 10);
+  if (!Number.isInteger(pos) || pos < 1 || pos > n) { alert(`Vui lòng nhập số từ 1 đến ${n}.`); return; }
+  moveChapter(i, pos - 1);
 }
 
 // Kéo thả bằng Pointer Events: chạy được cả chuột lẫn cảm ứng (điện thoại)
@@ -856,6 +869,7 @@ function init() {
     if (!b) return;
     const i = parseInt(b.dataset.i, 10);
     if (b.dataset.act === 'read') openReader(activeStoryId, i);
+    else if (b.dataset.act === 'move') promptMoveChapter(i);
     else if (b.dataset.act === 'edit') editChapter(i);
     else if (b.dataset.act === 'del') deleteChapter(i);
   });
