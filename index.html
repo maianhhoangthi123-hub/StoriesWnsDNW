@@ -128,9 +128,12 @@
       <section class="chapter-management-section">
         <div class="section-title-bar">
           <h3>📜 Danh sách & Quản lý chương</h3>
-          <button type="button" id="toggleAddChapterBtn" class="btn-primary">➕ Thêm chương mới</button>
+          <div class="chapter-bar-actions">
+            <button type="button" id="toggleSortChaptersBtn" class="btn-secondary" disabled title="Bật chế độ kéo thả để đổi thứ tự chương">↕️ Sắp xếp chương</button>
+            <button type="button" id="toggleAddChapterBtn" class="btn-primary">➕ Thêm chương mới</button>
+          </div>
         </div>
-        <p id="chapterDragHint" class="drag-hint" style="display:none;">💡 Sắp xếp theo ý bạn: kéo biểu tượng ⋮⋮ bên trái chương để thả vào chỗ muốn, hoặc bấm ↕️ rồi nhập số vị trí mới (VD: chương đang ở vị trí 7 nhập 4 → thứ tự 1,2,3,7,4,5,6).</p>
+        <p id="chapterDragHint" class="drag-hint" style="display:none;">↕️ Đang ở chế độ sắp xếp: kéo biểu tượng ⋮⋮ để thả chương vào chỗ muốn, hoặc bấm 🔢 Vị trí rồi nhập số (VD: chương đang ở vị trí 7 nhập 4 → thứ tự 1,2,3,7,4,5,6). Xong thì bấm "✅ Xong sắp xếp".</p>
         <form id="chapterForm" class="chapter-form" style="display:none;">
           <h4 id="chapterFormTitle">➕ Thêm chương mới</h4>
           <div class="form-row-group">
