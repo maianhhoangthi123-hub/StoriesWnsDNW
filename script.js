@@ -260,10 +260,14 @@ function openStoryDetail(id) {
 function renderChapterGrid() {
   const story = getStory();
   const container = $('detailChapterList'), emptyMsg = $('emptyChapterMsg');
-  if (!story || !story.chapters.length) { container.innerHTML = ''; emptyMsg.style.display = 'block'; return; }
+  const hint = $('chapterDragHint');
+  if (!story || !story.chapters.length) { container.innerHTML = ''; emptyMsg.style.display = 'block'; hint.style.display = 'none'; return; }
   emptyMsg.style.display = 'none';
+  const canSort = story.chapters.length > 1;
+  hint.style.display = canSort ? 'block' : 'none';
   container.innerHTML = story.chapters.map((ch, i) => `
-    <div class="chapter-item-card">
+    <div class="chapter-item-card" data-i="${i}">
+      ${canSort ? '<span class="chapter-drag-handle" role="button" tabindex="0" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí chương"></span>' : ''}
       <button type="button" class="chapter-name-btn" data-act="read" data-i="${i}" title="Bấm để đọc chương này">📖 #${i + 1}. ${escapeHtml(ch.title)}</button>
       <div class="chapter-actions">
         <button type="button" class="btn-secondary" data-act="edit" data-i="${i}">✏️ Sửa</button>
@@ -321,6 +325,141 @@ function deleteChapter(i) {
   resetChapterForm();
   renderChapterGrid();
   render();
+}
+
+// Chuyển chương từ vị trí `from` sang vị trí `to` (chỉ số bắt đầu từ 0)
+function moveChapter(from, to, keepFocus = false) {
+  const story = getStory();
+  if (!story) return;
+  const n = story.chapters.length;
+  if (from === to || from < 0 || to < 0 || from >= n || to >= n) return;
+
+  // Chỉ số cũ -> chỉ số mới sau khi di chuyển (dùng để giữ đúng tiến trình đọc & form đang sửa)
+  const remap = i => {
+    if (i === from) return to;
+    if (from < to && i > from && i <= to) return i - 1;
+    if (from > to && i >= to && i < from) return i + 1;
+    return i;
+  };
+
+  const [ch] = story.chapters.splice(from, 1);
+  story.chapters.splice(to, 0, ch);
+  if (chapterEditingIndex >= 0) chapterEditingIndex = remap(chapterEditingIndex);
+  const h = historyData.find(x => x.type === 'story' && same(x.itemId, story.id));
+  if (h) h.chapterIndex = remap(h.chapterIndex || 0);
+
+  saveData();
+  renderChapterGrid();
+  renderHistory();
+  if (keepFocus) {
+    const hd = $('detailChapterList').querySelector(`.chapter-item-card[data-i="${to}"] .chapter-drag-handle`);
+    if (hd) hd.focus();
+  }
+}
+
+// Kéo thả bằng Pointer Events: chạy được cả chuột lẫn cảm ứng (điện thoại)
+function initChapterDrag() {
+  const list = $('detailChapterList');
+  let drag = null;
+
+  function clearMark() {
+    if (drag && drag.marked) { drag.marked.classList.remove('drop-before', 'drop-after'); drag.marked = null; }
+  }
+
+  function updateTarget() {
+    drag.ghost.style.transform = `translate(${drag.x - drag.offX}px, ${drag.y - drag.offY}px) rotate(1.5deg)`;
+    const el = document.elementFromPoint(drag.x, drag.y);
+    const card = el && el.closest('.chapter-item-card');
+    if (!card || !list.contains(card)) return; // đang ở khoảng trống: giữ nguyên vị trí thả gần nhất
+    clearMark();
+    if (card === drag.card) { drag.target = null; return; }
+    const r = card.getBoundingClientRect();
+    const multi = getComputedStyle(list).gridTemplateColumns.trim().split(/\s+/).length > 1;
+    list.classList.toggle('multi-col', multi);
+    const after = multi ? drag.x > r.left + r.width / 2 : drag.y > r.top + r.height / 2;
+    drag.target = { index: parseInt(card.dataset.i, 10), after };
+    card.classList.add(after ? 'drop-after' : 'drop-before');
+    drag.marked = card;
+  }
+
+  // Tự cuộn trang khi kéo sát mép trên/dưới màn hình
+  function tick() {
+    if (!drag) return;
+    const edge = 80, maxSpeed = 20, vh = window.innerHeight;
+    let dy = 0;
+    if (drag.y < edge) dy = -Math.ceil(Math.min(1, (edge - drag.y) / edge) * maxSpeed);
+    else if (drag.y > vh - edge) dy = Math.ceil(Math.min(1, (drag.y - (vh - edge)) / edge) * maxSpeed);
+    if (dy) { window.scrollBy(0, dy); updateTarget(); }
+    drag.raf = requestAnimationFrame(tick);
+  }
+
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    updateTarget();
+  }
+  const onUp = e => { if (drag && e.pointerId === drag.id) finish(true); };
+  const onCancel = e => { if (drag && e.pointerId === drag.id) finish(false); };
+  const onKey = e => { if (e.key === 'Escape') finish(false); };
+
+  function finish(commit) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    cancelAnimationFrame(d.raf);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('keydown', onKey);
+    d.ghost.remove();
+    d.card.classList.remove('is-drag-source');
+    if (d.marked) d.marked.classList.remove('drop-before', 'drop-after');
+    list.classList.remove('is-dragging', 'multi-col');
+    document.body.classList.remove('chapter-dragging');
+    if (!commit || !d.target) return;
+    let to = d.target.after ? d.target.index + 1 : d.target.index;
+    if (d.from < to) to -= 1;
+    moveChapter(d.from, to);
+  }
+
+  list.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('.chapter-drag-handle');
+    if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const card = handle.closest('.chapter-item-card');
+    if (!card) return;
+    e.preventDefault();
+    const rect = card.getBoundingClientRect();
+    const ghost = card.cloneNode(true);
+    ghost.classList.add('chapter-ghost');
+    ghost.style.width = `${rect.width}px`;
+    document.body.appendChild(ghost);
+    card.classList.add('is-drag-source');
+    list.classList.add('is-dragging');
+    document.body.classList.add('chapter-dragging');
+    drag = {
+      id: e.pointerId, card, ghost, from: parseInt(card.dataset.i, 10),
+      target: null, marked: null, x: e.clientX, y: e.clientY,
+      offX: e.clientX - rect.left, offY: e.clientY - rect.top, raf: 0
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+    updateTarget();
+    drag.raf = requestAnimationFrame(tick);
+  });
+
+  // Bàn phím: bấm vào biểu tượng kéo rồi dùng phím mũi tên để dịch chương lên/xuống 1 vị trí
+  list.addEventListener('keydown', e => {
+    const handle = e.target.closest('.chapter-drag-handle');
+    if (!handle) return;
+    const delta = (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    const i = parseInt(handle.closest('.chapter-item-card').dataset.i, 10);
+    moveChapter(i, i + delta, true);
+  });
 }
 
 // ===== NHÂN VẬT & ẢNH =====
@@ -665,6 +804,7 @@ function init() {
   render();
   renderHistory();
   initRipple();
+  initChapterDrag();
 
   $('siteBrand').addEventListener('click', () => showView('home'));
   $('addForm').addEventListener('submit', handleSubmit);
