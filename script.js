@@ -41,7 +41,10 @@ const getStory = id => data.stories.find(s => same(s.id, id !== undefined ? id :
 const normalizeStories = arr => (arr || []).map(s => ({ ...s, chapters: s.chapters || [], characters: s.characters || [] }));
 
 function showView(name) {
+  closeNameFix();
+  hideNameFixToast();
   ['Home', 'Detail', 'Reader'].forEach(v => { $('view' + v).style.display = name === v.toLowerCase() ? 'block' : 'none'; });
+  if (name === 'home' && currentTab !== 'history') render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -56,6 +59,74 @@ document.addEventListener('error', e => {
     t.replaceWith(d);
   }
 }, true);
+
+// ===== GHI NHỚ GIAO DIỆN (nhẹ, tách riêng khỏi dữ liệu truyện) =====
+const UI_PREFS_KEY = 'archive_ui_prefs';
+const uiPrefs = {
+  all() { try { return JSON.parse(localStorage.getItem(UI_PREFS_KEY)) || {}; } catch (e) { return {}; } },
+  get(k) { return this.all()[k]; },
+  set(k, v) {
+    try { const p = this.all(); if (v == null) delete p[k]; else p[k] = v; localStorage.setItem(UI_PREFS_KEY, JSON.stringify(p)); } catch (e) { /* bỏ qua */ }
+  }
+};
+
+function renderStats() {
+  const el = $('homeStats');
+  if (!el) return;
+  const all = [...data.stories, ...data.games];
+  const chapters = data.stories.reduce((n, s) => n + (s.chapters || []).length, 0);
+  el.innerHTML = [[data.stories.length, 'truyện'], [data.games.length, 'game'], [chapters, 'chương'], [all.filter(i => i.isFavorite).length, 'yêu thích']]
+    .map(([n, label]) => `<span class="stat"><b>${n}</b> ${label}</span>`).join('');
+}
+
+// Mở / đóng bảng thêm-sửa (mặc định đóng để danh sách lên trước)
+function setAddPanel(open) {
+  $('addSection').classList.toggle('open', open);
+  $('toggleAddBtn').textContent = open ? '✖ Đóng form' : `➕ Thêm ${currentTab === 'games' ? 'game' : 'truyện'}`;
+}
+
+// Kéo thanh dưới ô nội dung chương để đổi chiều cao; nhớ lại cho lần mở sau (chuột, cảm ứng, bàn phím)
+function initChapterBoxResize() {
+  const ta = $('chapterContentInput'), grip = $('chapterResizeGrip');
+  const KEY = 'chapterBoxHeight', MIN = 120, MAX = 4000;
+  const clamp = h => Math.max(MIN, Math.min(MAX, Math.round(h)));
+  const curH = () => ta.getBoundingClientRect().height || parseFloat(ta.style.height) || 220;
+  const apply = h => { ta.style.height = `${clamp(h)}px`; };
+  const save = () => uiPrefs.set(KEY, clamp(curH()));
+
+  const saved = Number(uiPrefs.get(KEY));
+  if (saved) apply(Math.min(saved, Math.max(MIN, window.innerHeight * 0.9))); // màn hình nhỏ hơn thì không vượt quá màn hình
+
+  let id = null, startY = 0, startH = 0;
+  grip.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    id = e.pointerId; startY = e.clientY; startH = curH();
+    grip.setPointerCapture(id);
+    grip.classList.add('is-dragging');
+    document.body.classList.add('is-resizing');
+  });
+  grip.addEventListener('pointermove', e => { if (e.pointerId === id) apply(startH + e.clientY - startY); });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    grip.classList.remove('is-dragging');
+    document.body.classList.remove('is-resizing');
+    save();
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  grip.addEventListener('keydown', e => {
+    const d = e.key === 'ArrowUp' ? -30 : e.key === 'ArrowDown' ? 30 : 0;
+    if (!d) return;
+    e.preventDefault();
+    apply(curH() + d);
+    save();
+  });
+  const reset = () => { ta.style.height = ''; uiPrefs.set(KEY, null); };
+  grip.addEventListener('dblclick', reset);
+  $('chapterResizeResetBtn').addEventListener('click', reset);
+}
 
 // ===== LƯU / TẢI / SAO LƯU =====
 // Dữ liệu được lưu trong IndexedDB (dung lượng lớn hơn localStorage rất nhiều).
@@ -255,6 +326,7 @@ function importData(e) {
 
 // ===== TRANG CHỦ: DANH SÁCH =====
 function render() {
+  renderStats();
   const filtered = getList().filter(item => {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -281,7 +353,7 @@ function render() {
   if (!filtered.length) {
     container.innerHTML = '';
     emptyMsg.style.display = 'block';
-    emptyMsg.textContent = getList().length ? 'Không tìm thấy kết quả phù hợp.' : 'Chưa có mục nào. Hãy thêm mới ở trên!';
+    emptyMsg.textContent = getList().length ? 'Không tìm thấy kết quả phù hợp.' : 'Chưa có mục nào. Bấm nút “➕ Thêm” ở trên để bắt đầu!';
     return;
   }
   emptyMsg.style.display = 'none';
@@ -291,32 +363,45 @@ function render() {
   const act = isStory ? 'view-detail' : 'open';
 
   container.innerHTML = filtered.map(item => {
-    const tags = (item.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+    const tags = item.tags || [];
+    const tagHtml = tags.slice(0, 4).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')
+      + (tags.length > 4 ? `<span class="tag tag-more">+${tags.length - 4}</span>` : '');
     const img = item.image
       ? `<img src="${escapeHtml(item.image)}" class="item-image" data-ph="${ph}" data-action="${act}" data-id="${item.id}">`
       : `<div class="item-image-placeholder" data-action="${act}" data-id="${item.id}">${ph}</div>`;
-    const openBtn = item.link ? `<button class="btn-open" data-action="open" data-id="${item.id}">🔗 Link web</button>` : '';
-    const main = isStory
-      ? `<button class="btn-primary" data-action="read" data-id="${item.id}">📖 Đọc ngay</button>
-         <button class="btn-secondary" data-action="view-detail" data-id="${item.id}">📜 Chương (${(item.chapters || []).length})</button>`
-      : openBtn;
+    const n = (item.chapters || []).length;
+    const h = isStory ? historyData.find(x => x.type === 'story' && same(x.itemId, item.id)) : null;
+    const at = h && n ? Math.min(n, (h.chapterIndex || 0) + 1) : 0;
+    const progress = at
+      ? `<div class="card-progress"><div class="bar"><i style="width:${Math.round(at / n * 100)}%"></i></div><span>Đọc đến chương ${at}/${n}</span></div>` : '';
+    const linkBtn = item.link ? `<button class="btn-open" data-action="open" data-id="${item.id}" title="Mở link" aria-label="Mở link">🔗${isStory ? '' : ' Mở game'}</button>` : '';
+    const primary = isStory
+      ? `<button class="btn-primary" data-action="read" data-id="${item.id}" data-chapter="${at ? at - 1 : 0}">${at ? '▶ Đọc tiếp' : '📖 Đọc ngay'}</button>`
+      : linkBtn;
+    const tools = `${isStory ? `<button class="btn-secondary grow" data-action="view-detail" data-id="${item.id}" title="Danh sách chương">📜 ${n}</button>${linkBtn}` : ''}
+          <button class="btn-edit" data-action="edit" data-id="${item.id}" title="Sửa" aria-label="Sửa">✏️</button>
+          <button class="btn-delete" data-action="delete" data-id="${item.id}" title="Xóa" aria-label="Xóa">🗑️</button>`;
     return `
-      <div class="item-card">
-        <button class="btn-fav ${item.isFavorite ? 'active' : ''}" data-action="fav" data-id="${item.id}">⭐</button>
-        ${img}
+      <article class="item-card">
+        <button class="btn-fav ${item.isFavorite ? 'active' : ''}" data-action="fav" data-id="${item.id}" title="Yêu thích">⭐</button>
+        <div class="item-cover">
+          ${img}
+          ${isStory ? `<span class="chapter-badge">${n} chương</span>` : ''}
+          <div class="cover-info">
+            <div class="item-title">${escapeHtml(item.title)}</div>
+            ${item.author ? `<div class="item-author">${escapeHtml(item.author)}</div>` : ''}
+          </div>
+        </div>
         <div class="item-body">
-          <div class="item-title" data-action="${act}" data-id="${item.id}" title="Bấm để xem chi tiết">${escapeHtml(item.title)}</div>
-          ${item.author ? `<div class="item-author">✍️ ${escapeHtml(item.author)}</div>` : ''}
           ${item.description ? `<div class="item-desc">${escapeHtml(item.description)}</div>` : ''}
-          ${tags ? `<div class="item-tags">${tags}</div>` : ''}
+          ${tagHtml ? `<div class="item-tags">${tagHtml}</div>` : ''}
+          ${progress}
         </div>
         <div class="item-actions">
-          ${main}
-          ${isStory ? openBtn : ''}
-          <button class="btn-edit" data-action="edit" data-id="${item.id}">✏️ Sửa</button>
-          <button class="btn-delete" data-action="delete" data-id="${item.id}">🗑️ Xóa</button>
+          ${primary ? `<div class="item-primary">${primary}</div>` : ''}
+          <div class="item-tools">${tools}</div>
         </div>
-      </div>`;
+      </article>`;
   }).join('');
 }
 
@@ -719,10 +804,11 @@ function handleCharSubmit(e) {
 
 // Bọc tên nhân vật trong nội dung chương (khớp đúng chữ hoa/thường, nguyên từ)
 function withChars(text, chars) {
+  text = String(text || '').normalize('NFC'); // chữ có dấu gõ kiểu khác nhau vẫn khớp
   const map = new Map();
   (chars || []).forEach(c => {
     if (!c.image) return;
-    (c.name || '').split(',').map(n => n.trim()).filter(Boolean).forEach(n => { if (!map.has(n)) map.set(n, c); });
+    (c.name || '').split(',').map(n => n.trim().normalize('NFC')).filter(Boolean).forEach(n => { if (!map.has(n)) map.set(n, c); });
   });
   if (!map.size) return escapeHtml(text);
   const alts = [...map.keys()].sort((a, b) => b.length - a.length)
@@ -785,6 +871,7 @@ function renderReaderContent() {
 
   $('readerStoryTitle').textContent = story.title;
   $('readerChapterTitle').textContent = ch.title;
+  $('nameFixList').innerHTML = [...new Set((story.characters || []).flatMap(c => (c.name || '').split(',')).map(n => n.trim()).filter(Boolean))].map(n => `<option value="${escapeHtml(n)}">`).join('');
   $('readerChapterSelect').innerHTML = chapters.map((c, i) =>
     `<option value="${i}" ${i === activeChapterIndex ? 'selected' : ''}>${i + 1}. ${escapeHtml(c.title)}</option>`).join('');
 
@@ -798,6 +885,261 @@ function renderReaderContent() {
   $('nextChapterBtn').disabled = $('nextChapterBtnBottom').disabled = !hasNext;
 
   upsertHistory({ itemId: story.id, type: 'story', progress: ch.title, chapterIndex: activeChapterIndex, lastReadAt: Date.now() });
+}
+
+// ===== SỬA TÊN NHANH TRONG TRANG ĐỌC =====
+// Bôi chọn (hoặc bấm vào) một chữ trong chương -> hiện khung nhỏ -> nhập tên đúng -> bấm Apply
+// = thay ở TẤT CẢ các chương của truyện đang đọc (nội dung + tên chương). Có nút Hoàn tác sau khi sửa.
+const NAME_FIX_MAX = 120; // chỉ nhận đoạn chọn ngắn (tên người/địa danh), tránh lỡ bôi cả đoạn văn
+const WORD_CLASS = (() => {
+  try { new RegExp('[\\p{L}]', 'u'); return '\\p{L}\\p{N}\\p{M}'; }
+  catch (e) { return 'A-Za-z0-9\\u00C0-\\u1EF9\\u0300-\\u036F'; } // trình duyệt cũ
+})();
+const RE_UNI = WORD_CLASS.startsWith('\\p') ? 'u' : '';
+const WORD_RE = new RegExp(`[${WORD_CLASS}]`, RE_UNI);
+const isWordCh = ch => !!ch && WORD_RE.test(ch);
+const nameFix = { text: '', timer: 0, held: false, engaged: false, undo: null, undoTimer: 0 };
+
+// Tạo regex tìm chữ cần sửa. Nhóm 1 = ký tự đứng trước (để không cần lookbehind), nhóm "post" = không dính chữ phía sau.
+// whole = true: chỉ khớp nguyên từ (chọn "An" sẽ không đụng tới "Anh"). Phân biệt hoa/thường.
+function buildNameRegex(text, whole) {
+  text = String(text).normalize('NFC');
+  const esc = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const chars = [...text];
+  const pre = whole && isWordCh(chars[0]) ? `(^|[^${WORD_CLASS}])` : '()';
+  const post = whole && isWordCh(chars[chars.length - 1]) ? `(?![${WORD_CLASS}])` : '';
+  return new RegExp(`${pre}(?:${esc})${post}`, 'g' + RE_UNI);
+}
+
+// Bấm vào một chữ (không kéo) -> tự bôi chọn nguyên chữ đó
+function pickWordAt(x, y) {
+  let node = null, offset = 0;
+  if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(x, y);
+    if (p) { node = p.offsetNode; offset = p.offset; }
+  } else if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(x, y);
+    if (r) { node = r.startContainer; offset = r.startOffset; }
+  }
+  if (!node || node.nodeType !== 3 || !$('readerBody').contains(node)) return;
+  const s = node.nodeValue;
+  let a = offset, b = offset;
+  while (a > 0 && isWordCh(s[a - 1])) a--;
+  while (b < s.length && isWordCh(s[b])) b++;
+  if (a === b) return;
+  const range = document.createRange();
+  range.setStart(node, a);
+  range.setEnd(node, b);
+  // chỉ nhận khi bấm trúng chữ (không phải chỗ trống gần đó)
+  const hit = [...range.getClientRects()].some(r => x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2);
+  if (!hit) return;
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+// Lấy đoạn chữ đang bôi chọn trong trang đọc (nếu hợp lệ)
+function getReaderSelection() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+  const body = $('readerBody');
+  if (!body.contains(sel.anchorNode) || !body.contains(sel.focusNode)) return null;
+  const text = sel.toString().trim();
+  if (!text || text.length > NAME_FIX_MAX) return null;
+  const range = sel.getRangeAt(0);
+  const rects = range.getClientRects();
+  const rect = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+  return { text, rect, range: range.cloneRange() };
+}
+
+// Giữ chữ đang sửa được tô sáng dù ô nhập đã chiếm focus (trình duyệt không hỗ trợ thì bỏ qua)
+function setNameFixHighlight(range) {
+  try {
+    if (!(window.CSS && CSS.highlights && window.Highlight)) return;
+    if (range) CSS.highlights.set('name-fix', new Highlight(range));
+    else CSS.highlights.delete('name-fix');
+  } catch (e) { /* bỏ qua */ }
+}
+
+function placeNameFixBox(rect) {
+  const box = $('nameFixBox');
+  box.style.display = 'block';
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  const gap = window.matchMedia('(pointer: coarse)').matches ? 30 : 8; // trên điện thoại chừa chỗ cho tay cầm chọn chữ
+  const vw = document.documentElement.clientWidth;
+  const left = Math.max(8, Math.min(rect.left, vw - bw - 8)) + window.scrollX;
+  let top = rect.bottom + gap;
+  if (top + bh > window.innerHeight && rect.top - gap - bh > 0) top = rect.top - gap - bh; // hết chỗ phía dưới -> hiện phía trên
+  box.style.left = `${left}px`;
+  box.style.top = `${top + window.scrollY}px`;
+}
+
+function findCharByName(name) {
+  const key = String(name || '').trim().normalize('NFC');
+  if (!key) return null;
+  return ((getStory() || {}).characters || []).find(c => c.image && (c.name || '').split(',').some(n => n.trim().normalize('NFC') === key)) || null;
+}
+
+function updateNameFixChar() {
+  const c = findCharByName($('nameFixInput').value);
+  $('nameFixChar').style.display = c ? 'flex' : 'none';
+  if (!c) return;
+  $('nameFixCharImg').src = c.image;
+  $('nameFixCharName').textContent = `Khớp nhân vật: ${c.name.split(',')[0].trim()}`;
+}
+
+// Sau khi sửa đúng tên nhân vật: nháy sáng các chỗ vừa sửa và hiện ảnh ở chỗ đầu tiên
+function revealFixedName(name) {
+  const key = name.normalize('NFC');
+  const els = [...$('readerBody').querySelectorAll('.char-name')].filter(el => el.textContent.normalize('NFC') === key);
+  if (!els.length) return;
+  els.forEach(el => { el.classList.add('char-flash'); setTimeout(() => el.classList.remove('char-flash'), 1900); });
+  $('readerBody').querySelectorAll('.char-pop').forEach(p => p.remove());
+  toggleCharPopup(els[0]);
+  els[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function updateNameFixApply(hits) {
+  updateNameFixChar();
+  if (hits !== undefined) nameFix.hits = hits;
+  const to = $('nameFixInput').value.trim();
+  $('nameFixApply').disabled = !nameFix.hits || !to || to === nameFix.text;
+}
+
+// Đếm sẽ sửa bao nhiêu chỗ / bao nhiêu chương
+function refreshNameFixCount() {
+  const story = getStory();
+  if (!story || !nameFix.text) return;
+  const whole = $('nameFixWhole').checked;
+  const re = buildNameRegex(nameFix.text, whole);
+  let hits = 0, chs = 0;
+  story.chapters.forEach(ch => {
+    const n = (String(ch.title || '').normalize('NFC').match(re) || []).length + (String(ch.content || '').normalize('NFC').match(re) || []).length;
+    if (n) { hits += n; chs++; }
+  });
+  $('nameFixCount').textContent = hits
+    ? `Sẽ sửa ${hits} chỗ · ${chs} chương`
+    : (whole ? 'Không có chỗ nào khớp — thử bỏ tick "nguyên từ"' : 'Không có chỗ nào khớp');
+  updateNameFixApply(hits);
+}
+
+function openNameFix(picked) {
+  const box = $('nameFixBox');
+  const already = nameFix.text === picked.text && box.style.display !== 'none';
+  nameFix.text = picked.text;
+  if (!already) {
+    $('nameFixOld').textContent = picked.text;
+    $('nameFixInput').value = picked.text;
+    refreshNameFixCount();
+  }
+  setNameFixHighlight(picked.range);
+  placeNameFixBox(picked.rect);
+}
+
+function closeNameFix(clearSelection) {
+  const box = $('nameFixBox');
+  if (!box) return;
+  setNameFixHighlight(null);
+  nameFix.text = '';
+  nameFix.engaged = false;
+  box.style.display = 'none';
+  if (clearSelection) { const s = window.getSelection(); if (s) s.removeAllRanges(); }
+}
+
+function checkNameFixSelection() {
+  if (nameFix.held) return;                                              // đang kéo chuột
+  if ($('viewReader').style.display === 'none') { closeNameFix(); return; }
+  if (nameFix.engaged || $('nameFixBox').contains(document.activeElement)) return; // đang thao tác trong khung
+  const picked = getReaderSelection();
+  if (picked) openNameFix(picked); else closeNameFix();
+}
+
+// Thay thế trong toàn bộ chương của truyện
+function applyNameFix() {
+  const story = getStory();
+  const from = nameFix.text, to = $('nameFixInput').value.trim().normalize('NFC');
+  if (!story || !from || !to || to === from) return;
+  const re = buildNameRegex(from, $('nameFixWhole').checked);
+  const changes = [];
+  let hits = 0;
+  story.chapters.forEach(ch => {
+    const old = {};
+    ['title', 'content'].forEach(k => {
+      const raw = ch[k];
+      if (typeof raw !== 'string' || !raw) return;
+      const s = raw.normalize('NFC');
+      let n = 0;
+      const out = s.replace(re, (m, p) => { n++; return p + to; }); // dùng hàm để "$&" trong tên mới không bị hiểu nhầm
+      if (n) { old[k] = raw; ch[k] = out; hits += n; }
+    });
+    if (Object.keys(old).length) changes.push({ ch, old });
+  });
+  if (!hits) return;
+  saveData();
+  renderReaderContent();
+  closeNameFix(true);
+  showNameFixToast(`Đã sửa "${from}" → "${to}": ${hits} chỗ ở ${changes.length} chương`, changes);
+  if (findCharByName(to)) revealFixedName(to); // đúng tên nhân vật -> hiện ảnh ngay
+}
+
+function showNameFixToast(msg, changes) {
+  nameFix.undo = changes;
+  $('nameFixToastMsg').textContent = msg;
+  $('nameFixToast').style.display = 'flex';
+  clearTimeout(nameFix.undoTimer);
+  nameFix.undoTimer = setTimeout(hideNameFixToast, 15000);
+}
+
+function hideNameFixToast() {
+  clearTimeout(nameFix.undoTimer);
+  nameFix.undo = null;
+  const t = $('nameFixToast');
+  if (t) t.style.display = 'none';
+}
+
+function undoNameFix() {
+  const list = nameFix.undo;
+  if (!list) return;
+  list.forEach(({ ch, old }) => Object.assign(ch, old));
+  hideNameFixToast();
+  saveData();
+  if ($('viewReader').style.display !== 'none') renderReaderContent();
+}
+
+function initNameFix() {
+  const box = $('nameFixBox');
+
+  // Chọn chữ xong (chờ một chút cho ổn định) -> hiện khung
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(nameFix.timer);
+    nameFix.timer = setTimeout(checkNameFixSelection, 300);
+  });
+  document.addEventListener('pointerdown', e => {
+    const inBox = !!e.target.closest('#nameFixBox');
+    nameFix.engaged = inBox;                                                    // bấm trong khung -> đừng tự đóng
+    nameFix.held = !inBox && e.pointerType === 'mouse' && !!e.target.closest('#readerBody'); // đang kéo chọn bằng chuột
+  });
+  const release = () => {
+    if (!nameFix.held) return;
+    nameFix.held = false;
+    clearTimeout(nameFix.timer);
+    nameFix.timer = setTimeout(checkNameFixSelection, 60);
+  };
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
+
+  // Bấm nút/ô tick trong khung không được làm mất ô nhập hay vùng chọn
+  box.addEventListener('mousedown', e => { if (!e.target.closest('input[type="text"]')) e.preventDefault(); });
+
+  $('nameFixInput').addEventListener('input', () => updateNameFixApply());
+  $('nameFixInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyNameFix(); } });
+  $('nameFixWhole').addEventListener('change', refreshNameFixCount);
+  $('nameFixApply').addEventListener('click', applyNameFix);
+  $('nameFixClose').addEventListener('click', () => closeNameFix(true));
+  $('nameFixUndo').addEventListener('click', undoNameFix);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && box.style.display !== 'none') closeNameFix(true);
+  });
 }
 
 // ===== YÊU THÍCH, MODAL GAME =====
@@ -846,6 +1188,7 @@ function resetForm() {
   $('submitBtn').textContent = 'Thêm mới';
   $('cancelBtn').style.display = 'none';
   updateTitles();
+  setAddPanel(false);
 }
 
 function handleSubmit(e) {
@@ -893,6 +1236,7 @@ function editItem(id) {
   $('submitBtn').textContent = '💾 Lưu thay đổi';
   $('cancelBtn').style.display = 'inline-block';
   updateTitles();
+  setAddPanel(true);
   $('addForm').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -912,7 +1256,7 @@ function switchTab(tab) {
   currentTab = tab;
   const isHistory = tab === 'history';
   $('historySection').style.display = isHistory ? 'block' : 'none';
-  $('addSection').style.display = isHistory ? 'none' : 'block';
+  $('addSection').style.display = isHistory ? 'none' : '';
   $('listSection').style.display = isHistory ? 'none' : 'block';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   if (isHistory) { renderHistory(); return; }
@@ -976,6 +1320,8 @@ async function init() {
   renderHistory();
   initRipple();
   initChapterDrag();
+  initNameFix();
+  initChapterBoxResize();
   updateStorageInfo();
   if (db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // xin trình duyệt đừng tự xóa dữ liệu
   let notice = startupNotice;
@@ -1002,6 +1348,12 @@ async function init() {
   $('image').addEventListener('input', () => { uploadedImage = ''; });
 
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+  $('toggleAddBtn').addEventListener('click', () => {
+    if ($('addSection').classList.contains('open')) { resetForm(); return; }
+    setAddPanel(true);
+    $('title').focus();
+    $('addSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('searchInput').addEventListener('input', e => { searchQuery = e.target.value.trim(); render(); });
   $('sortSelect').addEventListener('change', e => { sortBy = e.target.value; render(); });
   $('filterFavorites').addEventListener('change', e => { filterFavorites = e.target.checked; render(); });
@@ -1020,7 +1372,7 @@ async function init() {
     else if (action === 'delete') deleteItem(id);
     else if (action === 'open') openItemModal(id);
     else if (action === 'fav') toggleFavorite(id);
-    else if (action === 'read') openReader(id, 0);
+    else if (action === 'read') openReader(id, parseInt(t.dataset.chapter, 10) || 0);
     else if (action === 'view-detail') openStoryDetail(id);
   });
 
@@ -1094,8 +1446,13 @@ async function init() {
   $('nextChapterBtnBottom').addEventListener('click', () => goToChapter(activeChapterIndex + 1));
   $('readerChapterSelect').addEventListener('change', e => goToChapter(parseInt(e.target.value, 10)));
   $('readerBody').addEventListener('click', e => {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;                 // đang bôi chọn chữ -> để khung sửa tên xử lý
+    if (e.target.closest('a, button')) return;
     const el = e.target.closest('.char-name');
-    if (el) toggleCharPopup(el);
+    $('readerBody').querySelectorAll('.char-pop').forEach(p => { if (!el || !el.contains(p)) p.remove(); }); // bấm chỗ khác -> đóng ảnh đang mở
+    if (el) { toggleCharPopup(el); return; }             // tên nhân vật: hiện ảnh như cũ
+    pickWordAt(e.clientX, e.clientY);                    // bấm vào một chữ -> chọn chữ đó để sửa
   });
 
   // Modal & lịch sử
