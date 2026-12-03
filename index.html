@@ -17,6 +17,7 @@
       </div>
     </div>
     <p class="subtitle">Lưu trữ truyện và game của bạn ngay trên trình duyệt</p>
+    <div id="homeStats" class="home-stats"></div>
   </header>
 
   <main>
@@ -39,7 +40,7 @@
             <label for="author">Tác giả</label>
             <input type="text" id="author" placeholder="Tên tác giả...">
           </div>
-          <div class="form-group">
+          <div class="form-group wide">
             <label for="description">Mô tả</label>
             <textarea id="description" rows="2" placeholder="Mô tả ngắn..."></textarea>
           </div>
@@ -47,7 +48,7 @@
             <label for="link">Link (URL)</label>
             <input type="url" id="link" placeholder="https://...">
           </div>
-          <div class="form-group">
+          <div class="form-group wide">
             <label>Ảnh bìa</label>
             <div class="cover-row">
               <input type="url" id="image" placeholder="Dán URL ảnh...">
@@ -56,7 +57,7 @@
             </div>
             <small class="hint">(Nếu chọn file, ảnh sẽ được lưu dưới dạng Base64)</small>
           </div>
-          <div class="form-group">
+          <div class="form-group wide">
             <label for="tags">Thẻ (phân cách bằng dấu phẩy)</label>
             <input type="text" id="tags" placeholder="VD: Hoàn thành, Ngôn tình, Cổ đại">
           </div>
@@ -69,7 +70,10 @@
 
       <section id="listSection" class="list-section">
         <div class="list-header">
-          <h2 id="listTitle">📖 Danh sách truyện</h2>
+          <div class="list-title-row">
+            <h2 id="listTitle">📖 Danh sách truyện</h2>
+            <button type="button" id="toggleAddBtn" class="btn-primary add-toggle">➕ Thêm truyện</button>
+          </div>
           <div class="search-actions">
             <input type="text" id="searchInput" placeholder="🔍 Tìm kiếm...">
             <select id="sortSelect">
@@ -91,7 +95,7 @@
         </div>
 
         <div id="itemsList" class="items-grid"></div>
-        <p id="emptyMessage" class="empty-message">Chưa có mục nào. Hãy thêm mới ở trên!</p>
+        <p id="emptyMessage" class="empty-message">Chưa có mục nào. Bấm nút “➕ Thêm” ở trên để bắt đầu!</p>
       </section>
 
       <section id="historySection" class="list-section" style="display:none;">
@@ -141,7 +145,11 @@
             <input type="url" id="chapterLinkInput" placeholder="Link chương online (nếu có)...">
           </div>
           <div class="form-group">
-            <textarea id="chapterContentInput" rows="6" placeholder="Dán nội dung văn bản chương vào đây (để đọc offline)..."></textarea>
+            <div class="resizable-box">
+              <textarea id="chapterContentInput" placeholder="Dán nội dung văn bản chương vào đây (để đọc offline)..."></textarea>
+              <div id="chapterResizeGrip" class="resize-grip" role="separator" aria-orientation="horizontal" aria-label="Kéo để đổi chiều cao ô nội dung" tabindex="0" title="Kéo lên/xuống để đổi chiều cao (bấm đúp = về mặc định)"><span></span></div>
+              <div class="resize-hint"><span>↕ Kéo thanh bên dưới để chỉnh độ cao — trang sẽ nhớ cho lần sau</span><button type="button" id="chapterResizeResetBtn" class="link-btn">↺ Cỡ mặc định</button></div>
+            </div>
           </div>
           <div class="form-actions" style="justify-content:flex-end;">
             <button type="button" class="btn-secondary" id="cancelChapterEditBtn">Hủy</button>
@@ -222,6 +230,28 @@
         <div id="characterList" class="character-grid"></div>
         <p id="emptyCharacterMsg" class="empty-message">Chưa có nhân vật nào. Thêm nhân vật để khi đọc bấm vào tên là hiện ảnh.</p>
     </div>
+  </div>
+
+  <!-- KHUNG SỬA TÊN NHANH (hiện khi bôi chọn / bấm vào một chữ trong trang đọc) -->
+  <div id="nameFixBox" class="name-fix-box" style="display:none;" role="dialog" aria-label="Sửa tên">
+    <div class="name-fix-head">
+      <span>Sửa "<b id="nameFixOld" class="name-fix-old"></b>" thành:</span>
+      <button type="button" id="nameFixClose" class="name-fix-x" title="Đóng (Esc)">✕</button>
+    </div>
+    <input type="text" id="nameFixInput" class="name-fix-input" list="nameFixList" autocomplete="off" spellcheck="false" placeholder="Nhập tên đúng...">
+    <datalist id="nameFixList"></datalist>
+    <div id="nameFixChar" class="name-fix-char" style="display:none;"><img id="nameFixCharImg" alt=""><span id="nameFixCharName"></span></div>
+    <label class="name-fix-whole"><input type="checkbox" id="nameFixWhole" checked> Chỉ thay nguyên từ</label>
+    <div id="nameFixCount" class="name-fix-count"></div>
+    <div class="name-fix-actions">
+      <button type="button" id="nameFixApply" class="btn-primary name-fix-apply">Apply</button>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO SAU KHI SỬA TÊN + HOÀN TÁC -->
+  <div id="nameFixToast" class="name-fix-toast" style="display:none;">
+    <span id="nameFixToastMsg"></span>
+    <button type="button" id="nameFixUndo" class="btn-secondary">↩️ Hoàn tác</button>
   </div>
 
   <script src="script.js"></script>
