@@ -528,6 +528,7 @@ function toggleChapterForm(forceShow = false) {
 
 function resetChapterForm() {
   $('chapterForm').reset();
+  setFetchStatus('');
   chapterEditingIndex = -1;
   $('chapterFormTitle').textContent = '➕ Thêm chương mới';
   $('saveChapterBtn').textContent = '💾 Lưu chương';
@@ -556,6 +557,7 @@ function editChapter(i) {
   $('chapterTitleInput').value = ch.title || '';
   $('chapterLinkInput').value = ch.link || '';
   $('chapterContentInput').value = ch.content || '';
+  setFetchStatus('');
   $('chapterFormTitle').textContent = `✏️ Chỉnh sửa: ${ch.title}`;
   $('saveChapterBtn').textContent = '💾 Cập nhật';
   toggleChapterForm(true);
@@ -718,6 +720,532 @@ function initChapterDrag() {
   });
 }
 
+// ===== LẤY CHƯƠNG TỪ LINK =====
+// Trang này chạy trong trình duyệt nên KHÔNG được tự tải trang web khác (bị chặn CORS).
+// Thứ tự thử: tải trực tiếp -> proxy riêng (nếu bạn đặt trong ⚙️) hoặc vài proxy công cộng.
+// Proxy công cộng hay đổi/chập chờn, nên khuyên dùng proxy riêng (xem file proxy-worker.js).
+const PUBLIC_PROXIES = [
+  { name: 'allorigins', make: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
+  { name: 'codetabs', make: u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u) },
+  { name: 'corsproxy', make: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) }
+];
+const FETCH_TIMEOUT = 20000;   // chờ tối đa mỗi lần tải
+const FETCH_GAP = 700;         // nghỉ giữa các chương khi tải hàng loạt (đỡ bị chặn)
+const MIN_CONTENT = 80;        // ít hơn số ký tự này coi như không lấy được nội dung
+const BLOCKED_RE = /Just a moment\.\.\.|Attention Required! \| Cloudflare|cf-browser-verification|Checking your browser before accessing|Enable JavaScript and cookies to continue/i;
+const CHAPTER_RE = /(?:^|\s)(?:ch[uư]ơng|chapter|chap|hồi|quyển|tập|phần)\s*\d+|^\s*\d+\s*[.:\-–]/i;
+const NEXT_TXT = /^(?:ch[uư]ơng|chap(?:ter)?)?\s*(?:sau|tiếp theo|tiếp|kế tiếp|kế|next)\s*(?:ch[uư]ơng|chap(?:ter)?)?$/i;
+const JUNK_SEL = 'script, style, noscript, iframe, svg, button, select, nav, header, footer, aside, ins, .adsbygoogle, [class*="advert"], [id*="advert"], [class~="ads"], [class~="ad"], [id~="ads"]';
+const CONTENT_SELECTORS = ['#chapter-c', '.chapter-c', '#chapter-content', '.chapter-content', '#chapter_content', '.chapter_content', '#chr-content', '#content-chap', '.content-chap', '.reading-content', '#noidung', '.noidung', '#divContent', '.text-chapter', '.box-chap', '#bookContent', '[itemprop="articleBody"]', '.entry-content', '.post-content', 'article'];
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clean = s => String(s || '').normalize('NFC').replace(/[\s\u00A0]+/g, ' ').trim();
+const stripHash = u => String(u || '').split('#')[0];
+
+function normUrl(v) {
+  v = String(v || '').trim();
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;   // lỡ dán thiếu https://
+  try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; }
+}
+
+// --- Tải trang ---
+async function fetchText(target, outer) {
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  if (outer) { if (outer.aborted) ctrl.abort(); else outer.addEventListener('abort', onAbort, { once: true }); }
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+  try {
+    const res = await fetch(target, { signal: ctrl.signal, credentials: 'omit' });
+    if (!res.ok) { const err = new Error('HTTP ' + res.status); err.status = res.status; throw err; }
+    const buf = await res.arrayBuffer();
+    let enc = /charset=([\w-]+)/i.exec(res.headers.get('content-type') || '');
+    enc = enc ? enc[1] : '';
+    if (!enc) {
+      const m = /<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder('utf-8').decode(buf.slice(0, 4000)));
+      enc = m ? m[1] : '';
+    }
+    try { return new TextDecoder(enc || 'utf-8').decode(buf); } catch (e) { return new TextDecoder('utf-8').decode(buf); }
+  } catch (e) {
+    if (outer && outer.aborted) throw e;
+    if (e && e.name === 'AbortError') throw new Error('quá thời gian chờ');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (outer) outer.removeEventListener('abort', onAbort);
+  }
+}
+
+let goodRoute = '';   // đường đi vừa thành công -> lần sau thử trước
+async function fetchPage(url, outer) {
+  const custom = String(uiPrefs.get('proxyUrl') || '').trim();
+  let routes = custom
+    ? [{ name: 'proxy riêng', make: u => (custom.includes('{url}') ? custom.replace('{url}', encodeURIComponent(u)) : custom + encodeURIComponent(u)) }]
+    : [{ name: 'trực tiếp', make: u => u }, ...PUBLIC_PROXIES];
+  routes = [...routes.filter(r => r.name === goodRoute), ...routes.filter(r => r.name !== goodRoute)];
+  const errs = [];
+  for (const r of routes) {
+    try {
+      const html = await fetchText(r.make(url), outer);
+      if (BLOCKED_RE.test(html.slice(0, 30000)) && html.length < 80000) throw new Error('trang bật chế độ chống bot');
+      if (html.length < 300) throw new Error('trang trả về quá ngắn');
+      goodRoute = r.name;
+      return { html, via: r.name };
+    } catch (e) {
+      if (outer && outer.aborted) throw e;
+      if (e && (e.status === 404 || e.status === 410)) throw new Error(`trang không tồn tại (HTTP ${e.status})`);
+      const net = !!e && e.name === 'TypeError';
+      errs.push({ net, text: `${r.name}: ${net ? 'không kết nối được / bị chặn CORS' : e.message}` });
+    }
+  }
+  if (errs.every(x => x.net)) throw new Error('không kết nối được — trang chặn truy cập trực tiếp từ trình duyệt và proxy cũng không lấy được. Thử đặt hoặc đổi proxy riêng trong ⚙️.');
+  throw new Error(errs.map(x => x.text).join(' · '));
+}
+
+// --- Tách nội dung chương từ HTML ---
+function nodeToText(root) {
+  const BLOCK = /^(P|DIV|LI|UL|OL|H[1-6]|BLOCKQUOTE|TR|SECTION|ARTICLE|PRE|TABLE)$/;
+  let out = '';
+  (function walk(n) {
+    if (n.nodeType === 3) { out += n.nodeValue.replace(/[\s\u00A0]+/g, ' '); return; }
+    if (n.nodeType !== 1) return;
+    if (n.tagName === 'BR') { out += '\n'; return; }
+    const block = BLOCK.test(n.tagName);
+    if (block) out += '\n\n';
+    n.childNodes.forEach(walk);
+    if (block) out += '\n\n';
+  })(root);
+  return out.normalize('NFC').split('\n').map(l => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function linkDensity(el) {
+  const total = (el.textContent || '').length;
+  if (!total) return 1;
+  let links = 0;
+  el.querySelectorAll('a').forEach(a => { links += (a.textContent || '').length; });
+  return Math.min(1, links / total);
+}
+
+// Chọn khối chứa chữ truyện: thử các selector quen thuộc, không có thì chấm điểm theo lượng chữ (bỏ khối toàn link)
+function findContentNode(doc) {
+  for (const sel of CONTENT_SELECTORS) {
+    const el = doc.querySelector(sel);
+    if (el && (el.textContent || '').trim().length >= 200) return el;
+  }
+  const scores = new Map();
+  const bump = (el, v) => { if (el && el.nodeType === 1 && el !== doc.documentElement) scores.set(el, (scores.get(el) || 0) + v); };
+  const INLINE = /^(B|I|EM|STRONG|SPAN|FONT|U|SMALL|MARK)$/;
+  doc.body.querySelectorAll('p, div, pre, td').forEach(el => {
+    let own = 0;
+    el.childNodes.forEach(n => {
+      if (n.nodeType === 3) own += n.nodeValue.trim().length;
+      else if (n.nodeType === 1 && INLINE.test(n.tagName)) own += (n.textContent || '').trim().length;
+    });
+    if (own < 20) return;
+    if (el.tagName === 'P') { bump(el.parentElement, own); bump(el.parentElement && el.parentElement.parentElement, own / 2); }
+    else { bump(el, own); bump(el.parentElement, own / 2); }
+  });
+  let best = null, bestV = 0;
+  scores.forEach((v, el) => { const adj = v * (1 - linkDensity(el)); if (adj > bestV) { best = el; bestV = adj; } });
+  return best || doc.body;
+}
+
+function guessTitle(doc) {
+  const sels = ['.chapter-title', '.chapter-name', '#chapter-title', '[class*="chapter-title"]', '[class*="chapter_title"]', '[class*="chap-title"]', '.title-chapter', '.chapter-header h1', '.chapter-header h2'];
+  for (const s of sels) {
+    const el = doc.querySelector(s);
+    const t = el ? clean(el.textContent) : '';
+    if (t && t.length <= 200) return t;
+  }
+  const heads = [...doc.querySelectorAll('h1, h2, h3')].map(h => clean(h.textContent)).filter(t => t && t.length <= 200);
+  const og = doc.querySelector('meta[property="og:title"]');
+  const parts = clean((og && og.getAttribute('content')) || (doc.title || '')).split(/\s[-|–—]\s/).map(clean).filter(Boolean);
+  const hit = [...heads, ...parts].find(t => CHAPTER_RE.test(t));
+  return hit || heads[0] || parts[0] || '';
+}
+
+// Nhiều trang để dòng đầu của nội dung chính là tên chương -> bỏ đi cho khỏi lặp
+function dropTitleLine(text, title) {
+  if (!title) return text;
+  const norm = s => clean(s).toLowerCase().replace(/[.:\-–—|]/g, '').replace(/\s+/g, ' ').trim();
+  const lines = text.split('\n');
+  const i = lines.findIndex(l => l.trim());
+  if (i < 0) return text;
+  const a = norm(lines[i]), b = norm(title);
+  if (a && b && lines[i].length <= 200 && (a === b || (b.includes(a) && a.length >= 4) || (a.includes(b) && a.length <= b.length + 15))) lines.splice(i, 1);
+  return lines.join('\n').trim();
+}
+
+// Tìm link "Chương sau" (rel=next, chữ "Chương sau/tiếp theo/Next", hoặc id/class có "next")
+function guessNextUrl(doc, pageUrl) {
+  const ok = a => {
+    const href = (a.getAttribute('href') || '').trim();
+    if (!href || href[0] === '#' || /^(javascript|mailto|tel):/i.test(href)) return '';
+    if (/\bdisabled\b/i.test(a.className || '') || a.getAttribute('aria-disabled') === 'true') return '';
+    try {
+      const u = new URL(href, pageUrl);
+      if (!/^https?:$/.test(u.protocol)) return '';
+      u.hash = '';
+      return u.href === stripHash(pageUrl) ? '' : u.href;
+    } catch (e) { return ''; }
+  };
+  const cands = [...doc.querySelectorAll('a[rel~="next"]')];
+  doc.querySelectorAll('a[href]').forEach(a => {
+    const t = clean(a.textContent).replace(/[»›→>‣▶►⏭\uFE0F]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const ti = clean(a.getAttribute('title')).toLowerCase();
+    if (NEXT_TXT.test(t) || NEXT_TXT.test(ti)) cands.push(a);
+  });
+  const rel = doc.querySelector('link[rel="next"][href]');
+  if (rel) cands.push(rel);
+  try { doc.querySelectorAll('a[id*="next" i], a[class*="next" i]').forEach(a => cands.push(a)); } catch (e) { /* selector cũ -> bỏ qua */ }
+  for (const a of cands) { const r = ok(a); if (r) return r; }
+  return '';
+}
+
+function extractChapter(html, pageUrl) {
+  const doc = new DOMParser().parseFromString(html, 'text/html'); // trang "chết": không chạy script, không tải ảnh
+  const title = guessTitle(doc);
+  const nextUrl = guessNextUrl(doc, pageUrl);       // lấy trước khi xóa nav/footer
+  doc.querySelectorAll(JUNK_SEL).forEach(n => n.remove());
+  const node = findContentNode(doc);
+  let content = node ? nodeToText(node) : '';
+  content = dropTitleLine(content, title);
+  if (!/\n\n/.test(content) && content.split('\n').length > 5) content = content.replace(/\n/g, '\n\n'); // truyện ngắt dòng bằng 1 <br> -> giãn đoạn cho dễ đọc
+  return { title, content, nextUrl };
+}
+
+// --- Tách danh sách chương từ trang mục lục ---
+function chapterNo(t) {
+  const m = /(?:ch[uư]ơng|chapter|chap|hồi)\s*(\d+)/i.exec(t) || /\d+/.exec(t);
+  return m ? parseInt(m[1] !== undefined ? m[1] : m[0], 10) : NaN;
+}
+
+function looksDescending(items) {
+  let asc = 0, desc = 0;
+  for (let i = 1; i < items.length; i++) {
+    const a = chapterNo(items[i - 1].title), b = chapterNo(items[i].title);
+    if (isNaN(a) || isNaN(b) || a === b) continue;
+    if (b > a) asc++; else desc++;
+  }
+  return desc > asc;
+}
+
+function extractChapterLinks(html, pageUrl) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const self = stripHash(pageUrl), host = new URL(pageUrl).host;
+  const all = [];
+  doc.querySelectorAll('a[href]').forEach(a => {
+    const href = (a.getAttribute('href') || '').trim();
+    if (!href || href[0] === '#' || /^(javascript|mailto|tel):/i.test(href)) return;
+    let u;
+    try { u = new URL(href, pageUrl); } catch (e) { return; }
+    if (!/^https?:$/.test(u.protocol) || u.host !== host) return;   // chỉ lấy link cùng trang web
+    u.hash = '';
+    const title = clean(a.textContent).slice(0, 200) || clean(a.getAttribute('title')).slice(0, 200);
+    if (!title || u.href === self) return;
+    all.push({ title, url: u.href, group: a.closest('ul, ol, table') || (a.parentElement && a.parentElement.parentElement) || a.parentElement });
+  });
+  const biggest = list => {
+    const groups = new Map();
+    list.forEach(x => groups.set(x.group, (groups.get(x.group) || []).concat(x)));
+    let best = [];
+    groups.forEach(g => { if (g.length > best.length) best = g; });
+    return best;
+  };
+  let items = all.filter(x => CHAPTER_RE.test(x.title));
+  if (items.length >= 3) {
+    const best = biggest(items);
+    if (best.length >= items.length * 0.6) items = best;   // bỏ khung "chương mới nhất" ở đầu/cuối trang, chỉ giữ danh sách chính
+  } else {                                                  // tên chương không có chữ "Chương": lấy nhóm link đông nhất
+    const best = biggest(all);
+    items = best.length >= 5 ? best : [];
+  }
+  const seen = new Set(), out = [];
+  items.forEach(x => { if (!seen.has(x.url)) { seen.add(x.url); out.push({ title: x.title, url: x.url }); } });
+  return out;
+}
+
+// --- Điền nội dung vào form chương (nút "Lấy nội dung" cạnh ô link) ---
+function setFetchStatus(msg, cls, withSettings) {
+  const el = $('chapterFetchStatus');
+  el.className = 'fetch-status' + (cls ? ' ' + cls : '');
+  el.textContent = msg || '';
+  el.style.display = msg ? 'block' : 'none';
+  if (withSettings && msg) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link-btn';
+    b.textContent = '⚙️ Cài proxy riêng';
+    b.addEventListener('click', () => openImportModal(true));
+    el.append(' ', b);
+  }
+}
+
+async function fetchIntoChapterForm() {
+  const url = normUrl($('chapterLinkInput').value);
+  if (!url) { setFetchStatus('Hãy dán link chương vào ô bên cạnh trước (bắt đầu bằng http hoặc https).', 'err'); $('chapterLinkInput').focus(); return; }
+  if ($('chapterContentInput').value.trim() && !confirm('Ô nội dung đang có chữ. Thay bằng nội dung lấy từ link?')) return;
+  const sid = activeStoryId, btn = $('fetchChapterBtn');
+  btn.disabled = true;
+  setFetchStatus('Đang tải trang...');
+  try {
+    const page = await fetchPage(url);
+    if (!same(sid, activeStoryId)) return;   // đã chuyển sang truyện khác trong lúc chờ
+    const r = extractChapter(page.html, url);
+    if (r.content.length < MIN_CONTENT) throw new Error('Tải được trang nhưng không nhận ra phần nội dung truyện (có thể trang nạp chữ bằng JavaScript).');
+    if (!$('chapterTitleInput').value.trim() && r.title) $('chapterTitleInput').value = r.title;
+    $('chapterContentInput').value = r.content;
+    $('chapterLinkInput').value = url;
+    setFetchStatus(`✅ Đã lấy ${r.content.length.toLocaleString('vi-VN')} ký tự (qua ${page.via}) — xem lại rồi bấm "Lưu chương".`, 'ok');
+  } catch (e) {
+    if (same(sid, activeStoryId)) setFetchStatus('❌ Không lấy được: ' + e.message, 'err', true);
+  } finally { btn.disabled = false; }
+}
+
+// --- Cửa sổ lấy nhiều chương ---
+const imp = { mode: 'toc', items: [], running: false, stop: false, ctrl: null };
+
+function importLog(msg, cls) {
+  const el = $('importLog'), p = document.createElement('div');
+  p.className = 'import-log-line' + (cls ? ' ' + cls : '');
+  p.textContent = msg;
+  el.appendChild(p);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setImportProgress(done, total, text) {
+  $('importProgress').style.display = text ? 'block' : 'none';
+  $('importBar').style.width = `${total ? Math.round(done / total * 100) : 0}%`;
+  $('importProgressText').textContent = text || '';
+}
+
+function updateImportCount() {
+  const n = imp.items.filter(x => x.checked).length;
+  $('importFound').textContent = `Tìm thấy ${imp.items.length} chương · đã chọn ${n}`;
+  $('importStartBtn').textContent = `⬇️ Thêm ${n} chương vào truyện`;
+  $('importStartBtn').disabled = imp.running || !n;
+}
+
+function renderImportList() {
+  const show = imp.mode === 'toc' && imp.items.length > 0;
+  $('importPreview').style.display = show ? 'block' : 'none';
+  $('importStartBtn').style.display = show ? '' : 'none';
+  if (!show) { $('importList').innerHTML = ''; return; }
+  $('importList').innerHTML = imp.items.map((it, i) => `
+    <label class="import-item ${it.exists ? 'is-exists' : ''}" title="${escapeHtml(it.url)}">
+      <input type="checkbox" data-i="${i}" ${it.checked ? 'checked' : ''}>
+      <span class="import-num">${i + 1}</span>
+      <span class="import-title">${escapeHtml(it.title)}</span>
+      ${it.exists ? '<em>đã có</em>' : ''}
+    </label>`).join('');
+  updateImportCount();
+}
+
+function beginRun() {
+  imp.running = true;
+  imp.stop = false;
+  imp.ctrl = new AbortController();
+  $('importLog').innerHTML = '';
+  ['importGoBtn', 'importUrl', 'importCount', 'importWithContent'].forEach(id => { $(id).disabled = true; });
+  $('importStopBtn').style.display = '';
+  updateImportCount();
+}
+
+function endRun() {
+  imp.running = false;
+  ['importGoBtn', 'importUrl', 'importCount', 'importWithContent'].forEach(id => { $(id).disabled = false; });
+  $('importStopBtn').style.display = 'none';
+  setImportProgress(0, 0, '');
+  updateImportCount();
+}
+
+function setImportMode(mode) {
+  imp.mode = mode;
+  const toc = mode === 'toc';
+  document.querySelectorAll('#importModal .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  $('importModeHint').textContent = toc
+    ? 'Dán link trang mục lục (trang liệt kê các chương của truyện). App tìm các link chương để bạn tick chọn.'
+    : 'Dán link chương đầu tiên muốn lấy. App tải chương đó rồi tự đi theo nút “Chương sau” cho tới khi đủ số lượng hoặc hết chương. Dùng cách này nếu mục lục chia nhiều trang.';
+  $('importCount').style.display = toc ? 'none' : '';
+  $('importContentOpt').style.display = toc ? '' : 'none';
+  $('importGoBtn').textContent = toc ? '🔍 Quét' : '⬇️ Bắt đầu lấy';
+  if (toc && !$('importUrl').value) { const s = getStory(); if (s && s.link) $('importUrl').value = s.link; }
+  renderImportList();
+}
+
+function refreshProxyStatus(warn) {
+  const custom = String(uiPrefs.get('proxyUrl') || '').trim();
+  const el = $('proxyStatus');
+  el.className = 'import-hint' + (warn ? ' err' : '');
+  el.textContent = warn || (custom ? '✅ Đang dùng proxy riêng của bạn.' : 'Chưa đặt: app thử tải trực tiếp, rồi tới vài proxy công cộng (các proxy này sẽ thấy link bạn tải).');
+}
+
+function openImportModal(showSettings) {
+  if (!getStory()) return;
+  if (!imp.running) {
+    imp.items = [];
+    $('importLog').innerHTML = '';
+    setImportProgress(0, 0, '');
+    setImportMode('toc');
+  }
+  $('proxyInput').value = uiPrefs.get('proxyUrl') || '';
+  refreshProxyStatus();
+  $('importSettings').open = !!showSettings;
+  $('importModal').style.display = 'flex';
+  if (!showSettings) $('importUrl').focus();
+}
+
+function closeImportModal() {
+  if (imp.running) {
+    if (!confirm('Đang tải chương. Dừng lại và đóng cửa sổ?')) return;
+    imp.stop = true;
+    if (imp.ctrl) imp.ctrl.abort();
+  }
+  $('importModal').style.display = 'none';
+}
+
+function finishImport(added, fails, extra) {
+  saveData();
+  renderChapterGrid();
+  render();
+  renderImportList();
+  importLog(added ? `${imp.stop ? '⏹ Đã dừng. ' : '✅ '}Đã thêm ${added} chương vào truyện.` : `${imp.stop ? '⏹ Đã dừng. ' : ''}Chưa thêm chương nào.`, added && !imp.stop ? 'ok' : '');
+  if (extra) importLog(extra);
+  if (fails.length) {
+    importLog(`⚠️ ${fails.length} chương chưa tải được nội dung (vẫn lưu kèm link để mở bài gốc). Mở ✏️ Sửa chương đó rồi bấm “⬇️ Lấy nội dung” để thử lại:\n• ${fails.slice(0, 8).join('\n• ')}${fails.length > 8 ? `\n… và ${fails.length - 8} chương nữa` : ''}`, 'err');
+  }
+  endRun();
+}
+
+async function importScan() {
+  const url = normUrl($('importUrl').value), story = getStory();
+  if (!story) return;
+  if (!url) { $('importLog').innerHTML = ''; importLog('Hãy dán link hợp lệ (bắt đầu bằng http hoặc https).', 'err'); return; }
+  beginRun();
+  importLog('Đang tải trang mục lục...');
+  try {
+    const page = await fetchPage(url, imp.ctrl.signal);
+    let items = extractChapterLinks(page.html, url);
+    if (!items.length) {
+      imp.items = [];
+      importLog('Không nhận ra danh sách chương trong trang này. Thử link khác (trang liệt kê chương), hoặc dùng cách “Theo nút Chương sau”.', 'err');
+    } else {
+      const rev = looksDescending(items);
+      if (rev) items = items.reverse();
+      const have = new Set(story.chapters.map(c => stripHash(c.link)).filter(Boolean));
+      imp.items = items.map(it => ({ ...it, exists: have.has(it.url), checked: !have.has(it.url) }));
+      importLog(`Tìm thấy ${items.length} link chương (qua ${page.via})${rev ? ' — đã tự đảo cho chương 1 lên đầu' : ''}. Kiểm tra thứ tự, tick chọn rồi bấm nút “Thêm”.`, 'ok');
+      importLog('Nếu mục lục chia nhiều trang hoặc thiếu chương, dùng cách “Theo nút Chương sau”.');
+    }
+  } catch (e) {
+    if (!imp.stop) importLog('❌ Không tải được trang: ' + e.message, 'err');
+  }
+  endRun();
+  renderImportList();
+}
+
+async function importStart() {
+  const story = getStory();
+  const picked = imp.items.filter(x => x.checked);
+  if (!story || !picked.length) { importLog('Chưa chọn chương nào.', 'err'); return; }
+  const withContent = $('importWithContent').checked;
+  if (withContent && picked.length > 30 && !confirm(`Sắp tải nội dung ${picked.length} chương, mỗi chương cách nhau khoảng 1 giây (cỡ ${Math.ceil(picked.length * 1.6 / 60)} phút). Tiếp tục?`)) return;
+  beginRun();
+  const fails = [];
+  let added = 0, streak = 0, extra = '';
+  for (let i = 0; i < picked.length && !imp.stop; i++) {
+    const it = picked[i];
+    setImportProgress(i, picked.length, `Đang xử lý ${i + 1}/${picked.length}: ${it.title}`);
+    const ch = { title: it.title, link: it.url, content: '' };
+    if (withContent) {
+      try {
+        const page = await fetchPage(it.url, imp.ctrl.signal);
+        const r = extractChapter(page.html, it.url);
+        if (r.content.length < MIN_CONTENT) throw new Error('không nhận ra nội dung chương');
+        ch.content = r.content;
+        streak = 0;
+      } catch (e) {
+        if (imp.stop) break;
+        fails.push(`${it.title} — ${e.message}`);
+        if (++streak >= 5) { extra = '⏹ Lỗi liên tiếp 5 chương nên app tự dừng (có thể đang bị chặn hoặc proxy quá tải). Đợi một lúc rồi chọn tiếp các chương còn lại.'; imp.stop = true; }
+      }
+    }
+    story.chapters.push(ch);
+    added++;
+    it.checked = false;
+    it.exists = true;
+    if (added % 10 === 0) saveData();
+    if (withContent && i < picked.length - 1 && !imp.stop) await sleep(FETCH_GAP);
+  }
+  finishImport(added, fails, extra);
+}
+
+async function importFollow() {
+  const start = normUrl($('importUrl').value), story = getStory();
+  if (!story) return;
+  if (!start) { $('importLog').innerHTML = ''; importLog('Hãy dán link chương đầu tiên (bắt đầu bằng http hoặc https).', 'err'); return; }
+  const max = Math.max(1, Math.min(300, parseInt($('importCount').value, 10) || 10));
+  const host = new URL(start).host;
+  const have = new Set(story.chapters.map(c => stripHash(c.link)).filter(Boolean));
+  const seen = new Set();
+  beginRun();
+  let url = start, added = 0, skipped = 0, extra = '';
+  for (let n = 0; n < max && url && !imp.stop; n++) {
+    seen.add(url);
+    setImportProgress(n, max, `Đang lấy ${n + 1}/${max}: ${url}`);
+    let r;
+    try {
+      const page = await fetchPage(url, imp.ctrl.signal);
+      r = extractChapter(page.html, url);
+      if (r.content.length < MIN_CONTENT) throw new Error('không nhận ra nội dung chương');
+    } catch (e) {
+      if (!imp.stop) extra = `❌ Dừng ở ${url}\n${e.message}`;
+      break;
+    }
+    if (have.has(url)) skipped++;
+    else {
+      story.chapters.push({ title: r.title || `Chương ${story.chapters.length + 1}`, link: url, content: r.content });
+      have.add(url);
+      added++;
+      if (added % 10 === 0) saveData();
+    }
+    let next = r.nextUrl;
+    if (next) { try { if (new URL(next).host !== host) next = ''; } catch (e) { next = ''; } }
+    if (!next) { extra = 'Không còn nút “Chương sau” — có thể đây là chương mới nhất.'; break; }
+    if (seen.has(next)) { extra = 'Link “Chương sau” quay lại chương đã tải nên dừng.'; break; }
+    url = next;
+    if (n < max - 1 && !imp.stop) await sleep(FETCH_GAP);
+  }
+  if (skipped) extra = (extra ? extra + '\n' : '') + `Bỏ qua ${skipped} chương đã có sẵn trong truyện.`;
+  finishImport(added, [], extra);
+}
+
+function initImport() {
+  $('fetchChapterBtn').addEventListener('click', fetchIntoChapterForm);
+  $('openImportBtn').addEventListener('click', () => openImportModal());
+  $('closeImportBtn').addEventListener('click', closeImportModal);
+  $('importModal').addEventListener('click', e => { if (e.target === $('importModal')) closeImportModal(); });
+  document.querySelectorAll('#importModal .seg-btn').forEach(b => b.addEventListener('click', () => { if (!imp.running) setImportMode(b.dataset.mode); }));
+  $('importGoBtn').addEventListener('click', () => (imp.mode === 'toc' ? importScan() : importFollow()));
+  $('importUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!imp.running) $('importGoBtn').click(); } });
+  $('importStartBtn').addEventListener('click', importStart);
+  $('importStopBtn').addEventListener('click', () => { imp.stop = true; if (imp.ctrl) imp.ctrl.abort(); });
+  $('importList').addEventListener('change', e => {
+    const i = parseInt(e.target.dataset.i, 10);
+    if (imp.items[i]) { imp.items[i].checked = e.target.checked; updateImportCount(); }
+  });
+  $('importAllBtn').addEventListener('click', () => { imp.items.forEach(x => { x.checked = true; }); renderImportList(); });
+  $('importNoneBtn').addEventListener('click', () => { imp.items.forEach(x => { x.checked = false; }); renderImportList(); });
+  $('importReverseBtn').addEventListener('click', () => { imp.items.reverse(); renderImportList(); });
+  $('proxyInput').addEventListener('change', e => {
+    const v = e.target.value.trim();
+    if (v && !/^https?:\/\//i.test(v)) { refreshProxyStatus('Địa chỉ proxy phải bắt đầu bằng http:// hoặc https:// — chưa lưu.'); return; }
+    uiPrefs.set('proxyUrl', v || null);
+    goodRoute = '';
+    refreshProxyStatus();
+  });
+}
+
 // ===== NHÂN VẬT & ẢNH =====
 function resizeImage(file, max = 300) {
   return new Promise((resolve, reject) => {
@@ -839,6 +1367,68 @@ function toggleCharPopup(el) {
   if (img.getBoundingClientRect().right > window.innerWidth - 8) { img.style.left = 'auto'; img.style.right = '0'; }
 }
 
+// ===== SỬA CHỮ NGAY TRONG TRANG ĐỌC =====
+let readerEditing = false, readerEditOrig = '';
+const readerDirty = () => readerEditing && $('readerEditArea').value !== readerEditOrig;
+
+function fitEditArea() {
+  const ta = $('readerEditArea');
+  ta.style.height = 'auto';
+  ta.style.height = `${Math.max(450, ta.scrollHeight + 4)}px`;
+}
+
+function startReaderEdit() {
+  const story = getStory(), ch = story && story.chapters[activeChapterIndex];
+  if (!ch || readerEditing) return;
+  closeNameFix(true);
+  hideNameFixToast();
+  const sel = window.getSelection();
+  const picked = sel && !sel.isCollapsed && $('readerBody').contains(sel.anchorNode) ? sel.toString().trim().normalize('NFC') : '';
+  const ta = $('readerEditArea');
+  readerEditing = true;
+  readerEditOrig = (ch.content || '').normalize('NFC');
+  ta.value = readerEditOrig;
+  $('readerBody').style.display = 'none';
+  $('readerEditor').style.display = 'block';
+  $('editChapterTextBtn').style.display = 'none';
+  fitEditArea();
+  // Đang bôi chọn chữ nào thì đưa con trỏ tới đúng chỗ đó
+  const i = picked ? ta.value.indexOf(picked) : -1;
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(Math.max(i, 0), i >= 0 ? i + picked.length : 0);
+  const top = ta.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: Math.max(0, top + (i >= 0 ? i / Math.max(1, ta.value.length) * ta.offsetHeight : 0) - window.innerHeight / 3), behavior: 'smooth' });
+}
+
+function stopReaderEdit() {
+  readerEditing = false;
+  $('readerEditor').style.display = 'none';
+  $('readerBody').style.display = '';
+  $('editChapterTextBtn').style.display = '';
+}
+
+function saveReaderEdit() {
+  const story = getStory(), ch = story && story.chapters[activeChapterIndex];
+  if (!ch || !readerEditing) return;
+  ch.content = $('readerEditArea').value;
+  saveData();
+  stopReaderEdit();
+  renderReaderContent();
+}
+
+function cancelReaderEdit() {
+  if (readerDirty() && !confirm('Bỏ các thay đổi chưa lưu?')) return;
+  stopReaderEdit();
+}
+
+// Rời chương/trang khi đang sửa dở: hỏi trước để khỏi mất chữ
+function leaveReaderEdit() {
+  if (!readerEditing) return true;
+  if (readerDirty() && !confirm('Chương đang sửa chưa lưu. Bỏ thay đổi và rời đi?')) return false;
+  stopReaderEdit();
+  return true;
+}
+
 // ===== TRANG ĐỌC =====
 function openReader(storyId, chapterIndex = 0) {
   const story = getStory(storyId);
@@ -856,6 +1446,7 @@ function openReader(storyId, chapterIndex = 0) {
 }
 
 function goToChapter(i) {
+  if (!leaveReaderEdit()) return;
   const story = getStory();
   if (!story || i < 0 || i >= story.chapters.length) return;
   activeChapterIndex = i;
@@ -864,6 +1455,7 @@ function goToChapter(i) {
 }
 
 function renderReaderContent() {
+  stopReaderEdit();
   const story = getStory();
   const ch = story && story.chapters[activeChapterIndex];
   if (!ch) return;
@@ -1322,6 +1914,7 @@ async function init() {
   initChapterDrag();
   initNameFix();
   initChapterBoxResize();
+  initImport();
   updateStorageInfo();
   if (db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // xin trình duyệt đừng tự xóa dữ liệu
   let notice = startupNotice;
@@ -1330,7 +1923,7 @@ async function init() {
   }
   if (notice) setTimeout(() => alert(notice), 300);
 
-  $('siteBrand').addEventListener('click', () => showView('home'));
+  $('siteBrand').addEventListener('click', () => { if (leaveReaderEdit()) showView('home'); });
   $('addForm').addEventListener('submit', handleSubmit);
   $('cancelBtn').addEventListener('click', resetForm);
   $('exportBtn').addEventListener('click', exportData);
@@ -1439,7 +2032,16 @@ async function init() {
   });
 
   // Trang đọc
-  $('readerBackBtn').addEventListener('click', () => openStoryDetail(activeStoryId));
+  $('readerBackBtn').addEventListener('click', () => { if (leaveReaderEdit()) openStoryDetail(activeStoryId); });
+  $('editChapterTextBtn').addEventListener('click', startReaderEdit);
+  $('readerEditSave').addEventListener('click', saveReaderEdit);
+  $('readerEditCancel').addEventListener('click', cancelReaderEdit);
+  $('readerEditArea').addEventListener('input', fitEditArea);
+  $('readerEditArea').addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveReaderEdit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancelReaderEdit(); }
+  });
+  window.addEventListener('beforeunload', e => { if (readerDirty()) { e.preventDefault(); e.returnValue = ''; } });
   $('prevChapterBtn').addEventListener('click', () => goToChapter(activeChapterIndex - 1));
   $('nextChapterBtn').addEventListener('click', () => goToChapter(activeChapterIndex + 1));
   $('prevChapterBtnBottom').addEventListener('click', () => goToChapter(activeChapterIndex - 1));
