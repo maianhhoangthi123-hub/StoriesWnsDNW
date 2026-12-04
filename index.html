@@ -134,6 +134,7 @@
           <h3>📜 Danh sách & Quản lý chương</h3>
           <div class="chapter-bar-actions">
             <button type="button" id="toggleSortChaptersBtn" class="btn-secondary" disabled title="Bật chế độ kéo thả để đổi thứ tự chương">↕️ Sắp xếp chương</button>
+            <button type="button" id="openImportBtn" class="btn-secondary" title="Lấy chương từ link trang web">📥 Lấy từ link</button>
             <button type="button" id="toggleAddChapterBtn" class="btn-primary">➕ Thêm chương mới</button>
           </div>
         </div>
@@ -142,8 +143,12 @@
           <h4 id="chapterFormTitle">➕ Thêm chương mới</h4>
           <div class="form-row-group">
             <input type="text" id="chapterTitleInput" placeholder="Tên/Số chương (VD: Chương 1: Mở đầu)..." required>
-            <input type="url" id="chapterLinkInput" placeholder="Link chương online (nếu có)...">
+            <div class="link-fetch">
+              <input type="url" id="chapterLinkInput" placeholder="Link chương online (nếu có)...">
+              <button type="button" id="fetchChapterBtn" class="btn-open" title="Tải nội dung chương từ link này">⬇️ Lấy nội dung</button>
+            </div>
           </div>
+          <p id="chapterFetchStatus" class="fetch-status" style="display:none;" aria-live="polite"></p>
           <div class="form-group">
             <div class="resizable-box">
               <textarea id="chapterContentInput" placeholder="Dán nội dung văn bản chương vào đây (để đọc offline)..."></textarea>
@@ -164,7 +169,10 @@
     <!-- VIEW 3: TRANG ĐỌC -->
     <div id="viewReader" class="view-page" style="display:none;">
       <div class="reader-top-bar">
-        <button type="button" id="readerBackBtn" class="btn-secondary">⬅️ Quay lại danh sách chương</button>
+        <div class="reader-top-actions">
+          <button type="button" id="readerBackBtn" class="btn-secondary">⬅️ Quay lại danh sách chương</button>
+          <button type="button" id="editChapterTextBtn" class="btn-edit">✏️ Sửa chữ</button>
+        </div>
         <div class="reader-header-info">
           <span id="readerStoryTitle" class="reader-story-name">Tên truyện</span>
           <h2 id="readerChapterTitle" class="reader-chapter-name">Chương 1</h2>
@@ -176,6 +184,16 @@
         <button type="button" id="nextChapterBtn" class="btn-secondary">Chương sau ⏭️</button>
       </div>
       <div id="readerBody" class="reader-content-box"></div>
+      <div id="readerEditor" class="reader-editor" style="display:none;">
+        <textarea id="readerEditArea" spellcheck="false" aria-label="Sửa nội dung chương"></textarea>
+        <div class="reader-editor-bar">
+          <span class="reader-editor-info">Đang sửa chữ · Ctrl+S để lưu · Esc để hủy</span>
+          <div class="reader-editor-btns">
+            <button type="button" id="readerEditCancel" class="btn-secondary">Hủy</button>
+            <button type="button" id="readerEditSave" class="btn-primary">💾 Lưu chương</button>
+          </div>
+        </div>
+      </div>
       <div class="reader-nav-bar" style="margin-top:1.5rem;">
         <button type="button" id="prevChapterBtnBottom" class="btn-secondary">⏮️ Chương trước</button>
         <button type="button" id="nextChapterBtnBottom" class="btn-secondary">Chương sau ⏭️</button>
@@ -229,6 +247,54 @@
         </form>
         <div id="characterList" class="character-grid"></div>
         <p id="emptyCharacterMsg" class="empty-message">Chưa có nhân vật nào. Thêm nhân vật để khi đọc bấm vào tên là hiện ảnh.</p>
+    </div>
+  </div>
+
+
+  <!-- CỬA SỔ LẤY CHƯƠNG TỪ LINK (mở từ nút "Lấy từ link" ở phần Quản lý chương) -->
+  <div id="importModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content import-modal">
+      <div class="section-title-bar">
+        <h3>📥 Lấy chương từ link</h3>
+        <button type="button" id="closeImportBtn" class="btn-secondary">✖ Đóng</button>
+      </div>
+      <div class="seg" role="group" aria-label="Cách lấy chương">
+        <button type="button" class="seg-btn active" data-mode="toc">📑 Từ trang mục lục</button>
+        <button type="button" class="seg-btn" data-mode="next">➡️ Theo nút “Chương sau”</button>
+      </div>
+      <p id="importModeHint" class="import-hint"></p>
+      <div class="import-row">
+        <input type="url" id="importUrl" class="modal-input" placeholder="https://...">
+        <input type="number" id="importCount" class="modal-input" min="1" max="300" value="10" title="Số chương tối đa" aria-label="Số chương tối đa" style="display:none;">
+        <button type="button" id="importGoBtn" class="btn-primary">🔍 Quét</button>
+      </div>
+      <label id="importContentOpt" class="import-opt"><input type="checkbox" id="importWithContent" checked><span>Tải luôn nội dung từng chương để đọc offline (chậm hơn). Bỏ tick nếu chỉ muốn lưu danh sách link.</span></label>
+      <div id="importPreview" style="display:none;">
+        <div class="import-preview-bar">
+          <span id="importFound"></span>
+          <span>
+            <button type="button" id="importAllBtn" class="link-btn">Chọn hết</button>
+            <button type="button" id="importNoneBtn" class="link-btn">Bỏ chọn</button>
+            <button type="button" id="importReverseBtn" class="link-btn">↕ Đảo thứ tự</button>
+          </span>
+        </div>
+        <div id="importList" class="import-list"></div>
+      </div>
+      <div id="importProgress" class="import-progress" style="display:none;">
+        <div class="bar"><i id="importBar"></i></div>
+        <div id="importProgressText" class="import-progress-text"></div>
+      </div>
+      <div class="form-actions" style="justify-content:flex-end;">
+        <button type="button" id="importStopBtn" class="btn-delete" style="display:none;">⏹ Dừng</button>
+        <button type="button" id="importStartBtn" class="btn-primary" style="display:none;">⬇️ Thêm vào truyện</button>
+      </div>
+      <div id="importLog" class="import-log" aria-live="polite"></div>
+      <details id="importSettings" class="import-settings">
+        <summary>⚙️ Máy chủ trung gian (proxy)</summary>
+        <p>Trình duyệt không cho một trang web tự tải trang khác (chặn CORS), nên app phải đi qua proxy. Proxy công cộng hay chập chờn — nếu hay lỗi, hãy tạo proxy riêng (miễn phí, xem file <b>proxy-worker.js</b>) rồi dán địa chỉ vào đây. Dùng <b>{url}</b> ở chỗ link cần tải.</p>
+        <input type="url" id="proxyInput" class="modal-input" placeholder="https://ten-cua-ban.workers.dev/?url={url}">
+        <div id="proxyStatus" class="import-hint"></div>
+      </details>
     </div>
   </div>
 
