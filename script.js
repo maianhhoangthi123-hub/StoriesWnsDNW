@@ -7,7 +7,12 @@ const FILTERS = {
   'Giới tính': ['Ngôn tình', 'Nam sinh', 'Đam mỹ', 'Bách hợp', 'Nữ tôn', 'Không CP', 'Đa nguyên'],
   'Thời đại': ['Cổ đại', 'Cận đại', 'Hiện đại', 'Tương lai', 'Giả tưởng lịch sử'],
   'Kết thúc': ['HE', 'SE', 'OE'],
-  'Loại hình': ['Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime']
+  'Loại hình': ['Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
+  'Bàn tay vàng': ['Vô hệ thống', 'Vô bàn tay vàng', 'Vô hậu cung', 'Nộp bàn tay vàng', 'Tùy thân gia gia', 'Ma Vương phụ thể', 'Hệ thống', 'Song hệ thống', 'Nhiều hệ thống', 'Thương thành', 'Rút thăm trúng thưởng', 'Tùy thân không gian', 'Linh tuyền', 'Tool mô phỏng', 'Hợp thành', 'App', 'Group chat', 'Cẩm lý thể chất', 'Thấu thị', 'Thôi miên', 'Đọc tâm', 'Ngôn linh', 'Đánh dấu', 'Đọc đương', 'Hồi đương', 'Vô hiệu hóa', 'Kịch thấu', 'Tiên tri', 'Ngộ tính', 'Làn đạn', 'Nghe hiểu động vật', 'Nghe hiểu thực vật', 'Duy ngã độc pháp', 'Hệ thống điểm danh', 'Hệ thống nhiệm vụ', 'Hệ thống chế tạo', 'Hệ thống nuôi dưỡng'],
+  'Đồng nhân tác phẩm Nhật': ['Saki', 'Saiki', 'Kanmusu', 'Ultraman', 'Gundam', 'Naruto', 'One Piece', 'Pokemon', 'Digimon', 'Hunter x Hunter', 'Dragon Ball', 'Bleach', 'Hoàng tử Tennis', 'Inuyasha', 'Gintama', 'Fairy Tail', 'Kuroko no basket', 'JOJO', 'Touken Ranbu', 'Hitman Reborn', 'Attack on Titan', 'Bungo Stray Dogs', 'XxxHolic', 'My Hero Academia', 'Kimetsu no Yaiba', 'Jujutsu Kaisen', 'K Project', 'CC Sakura', 'Ouran Host Club', 'Vampire Knight', 'Yu-Gi-Oh!', 'Tokyo Ghoul', 'Tokyo Revengers', 'Toriko', 'Natsume Yuujinchou', 'Haikyuu!!', 'One-Punch Man', 'Blue Lock', 'Captain Tsubasa', 'Aoashi', 'Noragami', 'Conan', 'Type-Moon', 'Chainsaw Man', 'Madoka Magica', 'Vua đầu bếp Soma', 'Saint Seiya', 'Shugo Chara!', 'Diamond no Ace', 'Mob Psycho 100', 'Hanako-kun', 'Fate', 'Saiunkoku Monogatari', 'Tomie', 'Ito Junji', 'Kamen Rider', 'Nữ Hoàng Ai Cập', 'Hana Yori Dango', 'Super Sentai', 'SLAM DUNK', 'Ma pháp thiếu nữ', 'Death Note', 'Fullmetal Alchemist', 'Evangelion', 'Sword Art Online', 'Re:Zero', 'KonoSuba', 'Spy x Family', 'Oshi no Ko', 'Frieren', 'Black Clover', 'Fire Force', 'Code Geass', 'Steins;Gate', 'Doraemon', 'Crayon Shin-chan', 'Lupin III', 'Yu Yu Hakusho', 'Rurouni Kenshin', 'Touhou Project', 'Final Fantasy', 'Persona', 'Monster Hunter', 'Sailor Moon', 'Kuroshitsuji', 'Date A Live', 'Toaru Majutsu no Index', 'Love Live!', 'Kingdom', 'Berserk'],
+  'Đồng nhân phương Tây': ['Harry Potter', 'Marvel', 'DC', 'Star Wars', 'Game of Thrones', 'Chúa tể những chiếc nhẫn', 'Twilight', 'Supernatural', 'Sherlock', 'Disney', 'Percy Jackson'],
+  'Đồng nhân Hoa ngữ': ['Tam Quốc', 'Tây Du Ký', 'Hồng Lâu Mộng', 'Xạ Điêu', 'Thiên Long Bát Bộ', 'Tiếu Ngạo Giang Hồ', 'Đấu La Đại Lục', 'Đạo Mộ Bút Ký', 'Quỷ Thổi Đèn'],
+  'Đồng nhân game': ['Genshin Impact', 'Honkai Star Rail', 'Liên Minh Huyền Thoại', 'Minecraft', 'The Witcher', 'Elden Ring']
 };
 
 // ===== STATE =====
@@ -41,11 +46,13 @@ const getStory = id => data.stories.find(s => same(s.id, id !== undefined ? id :
 const normalizeStories = arr => (arr || []).map(s => ({ ...s, chapters: s.chapters || [], characters: s.characters || [] }));
 
 function showView(name) {
+  document.body.dataset.view = name;
   closeNameFix();
   hideNameFixToast();
   ['Home', 'Detail', 'Reader'].forEach(v => { $('view' + v).style.display = name === v.toLowerCase() ? 'block' : 'none'; });
   if (name === 'home' && currentTab !== 'history') render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (name === 'reader') wakeOn(); else wakeOff();
 }
 
 // Ảnh lỗi -> thay bằng khung biểu tượng
@@ -396,6 +403,7 @@ function render() {
           ${item.description ? `<div class="item-desc">${escapeHtml(item.description)}</div>` : ''}
           ${tagHtml ? `<div class="item-tags">${tagHtml}</div>` : ''}
           ${progress}
+          ${isStory && n ? `<div class="read-bar"><i style="width:${Math.round(readCount(item) / n * 100)}%"></i></div><div class="read-text">Đã đọc ${readCount(item)}/${n} chương</div>` : ''}
         </div>
         <div class="item-actions">
           ${primary ? `<div class="item-primary">${primary}</div>` : ''}
@@ -501,7 +509,7 @@ function renderChapterGrid() {
   if (!n) { container.innerHTML = ''; emptyMsg.style.display = 'block'; return; }
   emptyMsg.style.display = 'none';
 
-  container.innerHTML = story.chapters.map((ch, i) => chapterSortMode
+  container.innerHTML = (chapterSortMode ? '' : `<div class="read-sum">Đã đọc ${readCount(story)}/${n} chương</div>`) + story.chapters.map((ch, i) => chapterSortMode
     ? `
     <div class="chapter-item-card" data-i="${i}">
       <span class="chapter-drag-handle" role="button" tabindex="0" title="Kéo để đổi vị trí" aria-label="Kéo để đổi vị trí chương"></span>
@@ -511,8 +519,8 @@ function renderChapterGrid() {
       </div>
     </div>`
     : `
-    <div class="chapter-item-card" data-i="${i}">
-      <button type="button" class="chapter-name-btn" data-act="read" data-i="${i}" title="Bấm để đọc chương này">📖 #${i + 1}. ${escapeHtml(ch.title)}</button>
+    <div class="chapter-item-card${isRead(story, i) ? ' is-read' : ''}" data-i="${i}">
+      <button type="button" class="chapter-name-btn" data-act="read" data-i="${i}" title="Bấm để đọc chương này">${isRead(story, i) ? '✅' : '📖'} #${i + 1}. ${escapeHtml(ch.title)}</button>
       <div class="chapter-actions">
         <button type="button" class="btn-secondary" data-act="edit" data-i="${i}">✏️ Sửa</button>
         <button type="button" class="btn-delete" data-act="del" data-i="${i}">🗑️</button>
@@ -542,6 +550,8 @@ function handleChapterSubmit(e) {
   const title = $('chapterTitleInput').value.trim();
   if (!title) { alert('Vui lòng nhập tên chương!'); return; }
   const ch = { title, link: $('chapterLinkInput').value.trim(), content: $('chapterContentInput').value.trim() };
+  const prevCh = chapterEditingIndex >= 0 && story.chapters[chapterEditingIndex];
+  if (prevCh && prevCh.read) ch.read = true; // sửa chương không làm mất dấu đã đọc
   if (chapterEditingIndex >= 0 && story.chapters[chapterEditingIndex]) story.chapters[chapterEditingIndex] = ch;
   else story.chapters.push(ch);
   saveData();
@@ -1441,8 +1451,10 @@ function openReader(storyId, chapterIndex = 0) {
   }
   activeStoryId = story.id;
   activeChapterIndex = Math.max(0, Math.min(chapterIndex, story.chapters.length - 1));
+  const saved = readSavedPos(story.id);
   renderReaderContent();
   showView('reader');
+  if (saved && saved.ch === activeChapterIndex && saved.r > 0.01) setTimeout(() => scrollToRatio(saved.r), 80); // về đúng đoạn đang đọc dở
 }
 
 function goToChapter(i) {
@@ -1477,6 +1489,59 @@ function renderReaderContent() {
   $('nextChapterBtn').disabled = $('nextChapterBtnBottom').disabled = !hasNext;
 
   upsertHistory({ itemId: story.id, type: 'story', progress: ch.title, chapterIndex: activeChapterIndex, lastReadAt: Date.now() });
+  const at = activeChapterIndex;
+  setTimeout(() => { if (at === activeChapterIndex) markReadIfDone(); }, 1500); // chương ngắn: mở ra là đã thấy hết
+}
+
+// ===== KÉO LÊN Ở CUỐI CHƯƠNG ĐỂ SANG CHƯƠNG SAU (điện thoại) =====
+// Đọc tới cuối trang rồi kéo ngón tay lên thêm một đoạn -> hiện gợi ý -> thả tay là qua chương sau.
+// Chỉ tính từ lúc trang đã chạm đáy, nên lướt nhanh tới cuối sẽ không bị nhảy chương nhầm.
+const PULL_NEXT_DIST = 90; // px phải kéo thêm sau khi chạm đáy
+function initPullNext() {
+  const hint = document.createElement('div');
+  hint.id = 'pullNextHint';
+  hint.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(hint);
+
+  let startY = null, pull = 0, ignore = false;
+
+  const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  const readerOpen = () => $('viewReader').style.display !== 'none' && !readerEditing;
+  const hasNext = () => { const s = getStory(); return !!s && activeChapterIndex < s.chapters.length - 1; };
+  const reset = () => {
+    startY = null; pull = 0;
+    hint.classList.remove('show', 'ready');
+    hint.style.transform = '';
+  };
+
+  document.addEventListener('touchstart', e => {
+    reset();
+    ignore = e.touches.length !== 1 || !!e.target.closest('input, textarea, select');
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (ignore || !readerOpen() || e.touches.length !== 1) { reset(); return; }
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) { reset(); return; }   // đang bôi chọn chữ -> không tính
+    if (!atBottom()) { reset(); return; }
+    const y = e.touches[0].clientY;
+    if (startY === null) startY = y;                     // bắt đầu tính từ lúc chạm đáy
+    pull = Math.max(0, startY - y);
+    if (pull < 12) { hint.classList.remove('show', 'ready'); return; }
+    const next = hasNext();
+    const ready = next && pull >= PULL_NEXT_DIST;
+    hint.textContent = !next ? '🎉 Đây là chương cuối' : ready ? '⬆️ Thả tay để sang chương sau' : '⬆️ Kéo thêm để sang chương sau';
+    hint.classList.toggle('ready', ready);
+    hint.classList.add('show');
+    hint.style.transform = `translate(-50%, ${-Math.min(pull, PULL_NEXT_DIST) * 0.4}px)`;
+  }, { passive: true });
+
+  document.addEventListener('touchend', () => {
+    const go = !ignore && readerOpen() && hasNext() && pull >= PULL_NEXT_DIST;
+    reset();
+    if (go) goToChapter(activeChapterIndex + 1);
+  }, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
 }
 
 // ===== SỬA TÊN NHANH TRONG TRANG ĐỌC =====
@@ -1860,12 +1925,26 @@ function switchTab(tab) {
 
 function renderFilterRows() {
   $('filterRows').innerHTML = Object.entries(FILTERS).map(([cat, vals]) => `
-    <div class="filter-row">
-      <div class="filter-label">${cat}:</div>
+    <div class="filter-row ${vals.length > 8 ? 'collapsible' : ''}" data-category="${cat}">
+      <div class="filter-label"><span>${cat}:</span><span class="filter-count"></span></div>
       <div class="filter-options ${vals.length > 8 ? 'grid-options' : ''}">
         ${vals.map(v => `<label><input type="checkbox" data-category="${cat}" value="${v}"> ${v}</label>`).join('')}
       </div>
     </div>`).join('');
+  if (!renderFilterRows.bound) {   // trên điện thoại: bấm tên nhóm để mở/đóng danh sách thẻ
+    renderFilterRows.bound = true;
+    $('filterRows').addEventListener('click', e => {
+      const l = e.target.closest('.filter-row.collapsible .filter-label');
+      if (l) l.parentElement.classList.toggle('open');
+    });
+  }
+}
+
+function updateFilterCounts() {
+  document.querySelectorAll('#filterRows .filter-row').forEach(r => {
+    const n = (activeFilters[r.dataset.category] || []).length;
+    r.querySelector('.filter-count').textContent = n || '';
+  });
 }
 
 function handleFilterChange(e) {
@@ -1877,12 +1956,14 @@ function handleFilterChange(e) {
     activeFilters[cat] = arr.filter(v => v !== val);
     if (!activeFilters[cat].length) delete activeFilters[cat];
   }
+  updateFilterCounts();
   render();
 }
 
 function clearFilters() {
   activeFilters = {};
   document.querySelectorAll('#advancedFilter input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+  updateFilterCounts();
   updateTitles();
   render();
 }
@@ -1914,6 +1995,9 @@ async function init() {
   initChapterDrag();
   initNameFix();
   initChapterBoxResize();
+  initPullNext();
+  initReaderPrefs();
+  initReaderExtras();
   initImport();
   updateStorageInfo();
   if (db && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // xin trình duyệt đừng tự xóa dữ liệu
@@ -2072,6 +2156,108 @@ async function init() {
       saveHistory();
       renderHistory();
     }
+  });
+}
+
+// ===== TÙY CHỈNH ĐỌC & NHỚ VỊ TRÍ TRONG CHƯƠNG =====
+const RD_KEY = 'reader_prefs', POS_KEY = 'reader_pos';
+const RD_FONTS = { sans: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif", serif: "Georgia, 'Times New Roman', serif" };
+const rdDefault = () => { const m = window.innerWidth <= 600; return { fs: m ? 1.05 : 1.18, lh: m ? 1.85 : 2.1, ff: 'sans', th: 'dark' }; };
+let rd = rdDefault();
+try { rd = { ...rd, ...(JSON.parse(localStorage.getItem(RD_KEY)) || {}) }; } catch (e) { /* dùng mặc định */ }
+
+function readRatio() {   // đang ở đâu trong chương (0..1) — tính theo tỉ lệ nên đổi cỡ chữ vẫn đúng chỗ
+  const b = $('readerBody'), top = b.getBoundingClientRect().top + window.scrollY;
+  return Math.max(0, Math.min(1, (window.scrollY - top) / Math.max(1, b.offsetHeight)));
+}
+function scrollToRatio(r) {
+  const b = $('readerBody'), top = b.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: r > 0 ? top + r * b.offsetHeight : window.scrollY, behavior: 'instant' });
+}
+function readSavedPos(id) { try { return (JSON.parse(localStorage.getItem(POS_KEY)) || {})[id] || null; } catch (e) { return null; } }
+function saveReadPos() {
+  if ($('viewReader').style.display !== 'block' || readerEditing || activeStoryId == null) return;
+  try {
+    const p = JSON.parse(localStorage.getItem(POS_KEY)) || {};
+    p[activeStoryId] = { ch: activeChapterIndex, r: +readRatio().toFixed(4) };
+    localStorage.setItem(POS_KEY, JSON.stringify(p));
+  } catch (e) { /* bỏ qua */ }
+}
+function applyReaderPrefs(save) {
+  const st = document.documentElement.style;
+  st.setProperty('--rfs', rd.fs + 'rem'); st.setProperty('--rlh', rd.lh); st.setProperty('--rff', RD_FONTS[rd.ff] || RD_FONTS.sans);
+  document.body.dataset.rt = rd.th;
+  document.querySelectorAll('#readerPrefs [data-rd]').forEach(b => {
+    const [k, v] = b.dataset.rd.split(':');
+    b.classList.toggle('active', (k === 'ff' || k === 'th') && rd[k] === v);
+  });
+  if (save) try { localStorage.setItem(RD_KEY, JSON.stringify(rd)); } catch (e) { /* bỏ qua */ }
+}
+function initReaderPrefs() {
+  applyReaderPrefs();
+  $('readerPrefsBtn').addEventListener('click', () => { $('readerPrefs').hidden = !$('readerPrefs').hidden; });
+  $('readerPrefs').addEventListener('click', e => {
+    const b = e.target.closest('[data-rd]');
+    if (!b) return;
+    const [k, v] = b.dataset.rd.split(':'), r = readRatio();
+    if (k === 'fs') rd.fs = Math.min(2, Math.max(0.8, +(rd.fs + +v).toFixed(2)));
+    else if (k === 'lh') rd.lh = Math.min(3, Math.max(1.4, +(rd.lh + +v).toFixed(2)));
+    else if (k === 'reset') rd = rdDefault();
+    else rd[k] = v;
+    applyReaderPrefs(true);
+    scrollToRatio(r);
+  });
+  let t = 0;
+  window.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(saveReadPos, 500); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveReadPos(); });
+  window.addEventListener('pagehide', saveReadPos);
+}
+
+// ===== TIẾN ĐỘ ĐỌC · GIỮ MÀN HÌNH SÁNG · VUỐT & PHÍM TẮT =====
+const readIdx = s => { const h = historyData.find(x => x.type === 'story' && same(x.itemId, s.id)); return h ? h.chapterIndex || 0 : 0; };
+const isRead = (s, i) => !!(s.chapters[i].read || i < readIdx(s));   // chương trước chỗ đang đọc dở cũng tính là đã đọc
+const readCount = s => { const r = readIdx(s); return s.chapters.reduce((n, ch, i) => n + (ch.read || i < r ? 1 : 0), 0); };
+function markReadIfDone() {
+  const story = getStory(), ch = story && story.chapters[activeChapterIndex];
+  if (!ch || ch.read || readerEditing || $('viewReader').style.display !== 'block') return;
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 450) { ch.read = true; saveData(); }
+}
+let wakeLock = null;
+async function wakeOn() {
+  try {
+    if (!navigator.wakeLock || document.hidden || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) { /* trình duyệt không cho thì thôi */ }
+}
+function wakeOff() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+function initReaderExtras() {
+  const inReader = () => $('viewReader').style.display === 'block';
+  let t = 0;
+  window.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(markReadIfDone, 600); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && inReader()) wakeOn(); });
+  // Vuốt ngang để đổi chương (vuốt trái = chương sau)
+  let sx = 0, sy = 0, ok = false;
+  $('viewReader').addEventListener('touchstart', e => {
+    const p = e.touches[0];
+    sx = p.clientX; sy = p.clientY;
+    ok = e.touches.length === 1 && !readerEditing && sx > 28 && sx < window.innerWidth - 28 && !e.target.closest('select, input, textarea, button, a, #readerPrefs, #nameFixBox');
+  }, { passive: true });
+  $('viewReader').addEventListener('touchend', e => {
+    if (!ok) return;
+    ok = false;
+    const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
+    if (Math.abs(dx) < 90 || Math.abs(dx) < Math.abs(dy) * 2 || String(window.getSelection()).length) return;
+    goToChapter(activeChapterIndex + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+  // Phím tắt trên máy tính
+  document.addEventListener('keydown', e => {
+    if (!inReader() || readerEditing || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const click = sel => { e.preventDefault(); $('readerPrefs').querySelector(sel).click(); };
+    if (e.key === 'ArrowRight') { e.preventDefault(); goToChapter(activeChapterIndex + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); goToChapter(activeChapterIndex - 1); }
+    else if (e.key === '+' || e.key === '=') click('[data-rd="fs:0.08"]');
+    else if (e.key === '-') click('[data-rd="fs:-0.08"]');
   });
 }
 
