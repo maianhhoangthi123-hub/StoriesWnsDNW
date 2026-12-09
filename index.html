@@ -172,11 +172,29 @@
         <div class="reader-top-actions">
           <button type="button" id="readerBackBtn" class="btn-secondary">⬅️ Quay lại danh sách chương</button>
           <button type="button" id="editChapterTextBtn" class="btn-edit">✏️ Sửa chữ</button>
+          <button type="button" id="readerPrefsBtn" class="btn-secondary" title="Chữ &amp; nền khi đọc">Aa</button>
         </div>
         <div class="reader-header-info">
           <span id="readerStoryTitle" class="reader-story-name">Tên truyện</span>
           <h2 id="readerChapterTitle" class="reader-chapter-name">Chương 1</h2>
         </div>
+      </div>
+      <div id="readerPrefs" class="reader-prefs" hidden>
+        <span>Chữ</span>
+        <button type="button" class="btn-secondary" data-rd="fs:-0.08">A−</button>
+        <button type="button" class="btn-secondary" data-rd="fs:0.08">A+</button>
+        <span>Giãn dòng</span>
+        <button type="button" class="btn-secondary" data-rd="lh:-0.15">−</button>
+        <button type="button" class="btn-secondary" data-rd="lh:0.15">+</button>
+        <span>Kiểu</span>
+        <button type="button" class="btn-secondary" data-rd="ff:sans">Sans</button>
+        <button type="button" class="btn-secondary" data-rd="ff:serif">Serif</button>
+        <span>Nền</span>
+        <button type="button" class="btn-secondary" data-rd="th:dark">🌙 Tối</button>
+        <button type="button" class="btn-secondary" data-rd="th:light">☀️ Sáng</button>
+        <button type="button" class="btn-secondary" data-rd="th:sepia">📜 Vàng dịu</button>
+        <button type="button" class="btn-secondary" data-rd="reset:1">↺ Mặc định</button>
+        <span class="reader-keys">⌨️ ← → đổi chương · + − cỡ chữ · điện thoại: vuốt ngang</span>
       </div>
       <div class="reader-nav-bar">
         <button type="button" id="prevChapterBtn" class="btn-secondary">⏮️ Chương trước</button>
