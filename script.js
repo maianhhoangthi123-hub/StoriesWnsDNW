@@ -5,28 +5,29 @@ const FILTERS = {
   'Tình trạng': ['Hoàn thành', 'Còn tiếp', 'Tạm ngưng'],
   'Tính chất': ['Nguyên sang', 'Diễn sinh'],
   'Giới tính': ['Ngôn tình', 'Nam sinh', 'Đam mỹ', 'Bách hợp', 'Nữ tôn', 'Không CP', 'Đa nguyên'],
+  'Mối quan hệ': ['Cha con', 'Mẹ con', 'Anh em', 'Chị em', 'Ông cháu', 'Họ hàng', 'Gia đình', 'Sư đồ', 'Chủ tớ', 'Thanh mai trúc mã', 'Bạn bè', 'Oan gia', 'Đồng nghiệp', 'Cấp trên cấp dưới', 'Vợ chồng', 'Hôn nhân hợp đồng', 'Hôn ước'],
   'Thời đại': ['Cổ đại', 'Cận đại', 'Hiện đại', 'Tương lai', 'Giả tưởng lịch sử'],
   'Kết thúc': ['HE', 'SE', 'OE'],
-  'Loại hình': ['Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
+  'Loại hình': ['Loạn luân','Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
   'Bàn tay vàng': ['Vô hệ thống', 'Vô bàn tay vàng', 'Vô hậu cung', 'Nộp bàn tay vàng', 'Tùy thân gia gia', 'Ma Vương phụ thể', 'Hệ thống', 'Song hệ thống', 'Nhiều hệ thống', 'Thương thành', 'Rút thăm trúng thưởng', 'Tùy thân không gian', 'Linh tuyền', 'Tool mô phỏng', 'Hợp thành', 'App', 'Group chat', 'Cẩm lý thể chất', 'Thấu thị', 'Thôi miên', 'Đọc tâm', 'Ngôn linh', 'Đánh dấu', 'Đọc đương', 'Hồi đương', 'Vô hiệu hóa', 'Kịch thấu', 'Tiên tri', 'Ngộ tính', 'Làn đạn', 'Nghe hiểu động vật', 'Nghe hiểu thực vật', 'Duy ngã độc pháp', 'Hệ thống điểm danh', 'Hệ thống nhiệm vụ', 'Hệ thống chế tạo', 'Hệ thống nuôi dưỡng'],
-  'Đồng nhân tác phẩm Nhật': ['Saki', 'Saiki', 'Kanmusu', 'Ultraman', 'Gundam', 'Naruto', 'One Piece', 'Pokemon', 'Digimon', 'Hunter x Hunter', 'Dragon Ball', 'Bleach', 'Hoàng tử Tennis', 'Inuyasha', 'Gintama', 'Fairy Tail', 'Kuroko no basket', 'JOJO', 'Touken Ranbu', 'Hitman Reborn', 'Attack on Titan', 'Bungo Stray Dogs', 'XxxHolic', 'My Hero Academia', 'Kimetsu no Yaiba', 'Jujutsu Kaisen', 'K Project', 'CC Sakura', 'Ouran Host Club', 'Vampire Knight', 'Yu-Gi-Oh!', 'Tokyo Ghoul', 'Tokyo Revengers', 'Toriko', 'Natsume Yuujinchou', 'Haikyuu!!', 'One-Punch Man', 'Blue Lock', 'Captain Tsubasa', 'Aoashi', 'Noragami', 'Conan', 'Type-Moon', 'Chainsaw Man', 'Madoka Magica', 'Vua đầu bếp Soma', 'Saint Seiya', 'Shugo Chara!', 'Diamond no Ace', 'Mob Psycho 100', 'Hanako-kun', 'Fate', 'Saiunkoku Monogatari', 'Tomie', 'Ito Junji', 'Kamen Rider', 'Nữ Hoàng Ai Cập', 'Hana Yori Dango', 'Super Sentai', 'SLAM DUNK', 'Ma pháp thiếu nữ', 'Death Note', 'Fullmetal Alchemist', 'Evangelion', 'Sword Art Online', 'Re:Zero', 'KonoSuba', 'Spy x Family', 'Oshi no Ko', 'Frieren', 'Black Clover', 'Fire Force', 'Code Geass', 'Steins;Gate', 'Doraemon', 'Crayon Shin-chan', 'Lupin III', 'Yu Yu Hakusho', 'Rurouni Kenshin', 'Touhou Project', 'Final Fantasy', 'Persona', 'Monster Hunter', 'Sailor Moon', 'Kuroshitsuji', 'Date A Live', 'Toaru Majutsu no Index', 'Love Live!', 'Kingdom', 'Berserk'],
-  'Đồng nhân phương Tây': ['Harry Potter', 'Marvel', 'DC', 'Star Wars', 'Game of Thrones', 'Chúa tể những chiếc nhẫn', 'Twilight', 'Supernatural', 'Sherlock', 'Disney', 'Percy Jackson'],
-  'Đồng nhân Hoa ngữ': ['Tam Quốc', 'Tây Du Ký', 'Hồng Lâu Mộng', 'Xạ Điêu', 'Thiên Long Bát Bộ', 'Tiếu Ngạo Giang Hồ', 'Đấu La Đại Lục', 'Đạo Mộ Bút Ký', 'Quỷ Thổi Đèn'],
-  'Đồng nhân game': ['Genshin Impact', 'Honkai Star Rail', 'Liên Minh Huyền Thoại', 'Minecraft', 'The Witcher', 'Elden Ring']
+  'Đồng nhân tác phẩm Nhật': ['Saki','Naruto', 'One Piece', 'Dragon Ball', 'Bleach', 'Pokemon', 'Conan', 'Hunter x Hunter', 'Attack on Titan', 'Kimetsu no Yaiba', 'Jujutsu Kaisen', 'My Hero Academia', 'Tokyo Revengers', 'Haikyuu!!', 'Kuroko no basket', 'Hoàng tử Tennis', 'SLAM DUNK', 'Blue Lock', 'Fairy Tail', 'Gintama', 'Bungo Stray Dogs', 'Death Note', 'Fate', 'JOJO', 'Hitman Reborn', 'Kamen Rider', 'Ultraman', 'Doraemon', 'Touken Ranbu', 'Tokyo Ghoul', 'Fullmetal Alchemist', 'Kuroshitsuji', 'Chainsaw Man', 'One-Punch Man', 'Sword Art Online', 'Inuyasha'],
+  'Đồng nhân phương Tây': ['Harry Potter', 'Marvel', 'DC', 'Star Wars', 'Game of Thrones', 'Supernatural', 'Sherlock'],
+  'Đồng nhân Hoa ngữ': ['Tam Quốc', 'Tây Du Ký', 'Hồng Lâu Mộng', 'Xạ Điêu', 'Thiên Long Bát Bộ', 'Đấu La Đại Lục', 'Đạo Mộ Bút Ký'],
+  'Đồng nhân game': ['Genshin Impact', 'Honkai Star Rail', 'Liên Minh Huyền Thoại', 'Minecraft']
 };
 
 // ===== STATE =====
 const $ = id => document.getElementById(id);
-let data = { stories: [], games: [] };
+let data = { stories: [] };
 let historyData = [];
 let currentTab = 'stories';
+let currentMode = 'h';   // 'clean' = Thanh thủy văn · 'h' = Văn H
 let editingId = null;
 let searchQuery = '';
 let activeFilters = {};
 let sortBy = 'newest';
 let filterFavorites = false;
 let uploadedImage = '';
-let progressItem = null;
 let activeStoryId = null;
 let activeChapterIndex = 0;
 let chapterEditingIndex = -1;
@@ -41,9 +42,12 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 const same = (a, b) => String(a) === String(b);
-const getList = () => (currentTab === 'games' ? data.games : data.stories);
+const getList = () => data.stories;
+const MODE_LABEL = { clean: 'Thanh thủy văn', h: 'Văn H' };
+const modeOf = s => (s && s.mode === 'clean' ? 'clean' : 'h');   // truyện cũ chưa gắn mục -> Văn H
+const inMode = s => modeOf(s) === currentMode;
 const getStory = id => data.stories.find(s => same(s.id, id !== undefined ? id : activeStoryId));
-const normalizeStories = arr => (arr || []).map(s => ({ ...s, chapters: s.chapters || [], characters: s.characters || [] }));
+const normalizeStories = arr => (arr || []).map(s => ({ ...s, chapters: s.chapters || [], characters: s.characters || [], mode: modeOf(s) }));
 
 function showView(name) {
   document.body.dataset.view = name;
@@ -80,16 +84,42 @@ const uiPrefs = {
 function renderStats() {
   const el = $('homeStats');
   if (!el) return;
-  const all = [...data.stories, ...data.games];
-  const chapters = data.stories.reduce((n, s) => n + (s.chapters || []).length, 0);
-  el.innerHTML = [[data.stories.length, 'truyện'], [data.games.length, 'game'], [chapters, 'chương'], [all.filter(i => i.isFavorite).length, 'yêu thích']]
+  const mine = data.stories.filter(inMode);
+  const chapters = mine.reduce((n, s) => n + (s.chapters || []).length, 0);
+  el.innerHTML = [[mine.length, 'truyện'], [chapters, 'chương'], [mine.filter(i => i.isFavorite).length, 'yêu thích']]
     .map(([n, label]) => `<span class="stat"><b>${n}</b> ${label}</span>`).join('');
+}
+
+// Chế độ Thanh thủy văn / Văn H (công tắc tròn ở đầu trang)
+function applyMode() {
+  const root = document.documentElement;
+  root.dataset.mode = currentMode;
+  root.style.colorScheme = currentMode === 'clean' ? 'light' : 'dark';
+  const t = $('modeToggle');
+  if (t) { t.setAttribute('aria-checked', String(currentMode === 'h')); }
+  document.querySelectorAll('.mode-label').forEach(l => l.classList.toggle('active', l.dataset.mode === currentMode));
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = currentMode === 'clean' ? '#d3e8f7' : '#12121e';
+  updateTitles();
+  applyReaderPrefs();
+}
+
+function setMode(mode) {
+  if (mode === currentMode) return;
+  if (!leaveReaderEdit()) return;      // đang sửa chương dở thì hỏi trước
+  currentMode = mode;
+  uiPrefs.set('mode', mode);
+  resetForm();
+  applyMode();
+  showView('home');
+  render();
+  renderHistory();
 }
 
 // Mở / đóng bảng thêm-sửa (mặc định đóng để danh sách lên trước)
 function setAddPanel(open) {
   $('addSection').classList.toggle('open', open);
-  $('toggleAddBtn').textContent = open ? '✖ Đóng form' : `➕ Thêm ${currentTab === 'games' ? 'game' : 'truyện'}`;
+  $('toggleAddBtn').textContent = open ? '✖ Đóng form' : '➕ Thêm truyện';
 }
 
 // Kéo thanh dưới ô nội dung chương để đổi chiều cao; nhớ lại cho lần mở sau (chuột, cảm ứng, bàn phím)
@@ -224,11 +254,8 @@ async function loadData() {
   }
 
   const p = stored[STORAGE_KEY];
-  if (p) {
-    data.stories = normalizeStories(p.stories);
-    data.games = p.games || [];
-  }
-  if (Array.isArray(stored[HISTORY_KEY])) historyData = stored[HISTORY_KEY];
+  if (p) data.stories = normalizeStories(p.stories);
+  if (Array.isArray(stored[HISTORY_KEY])) historyData = stored[HISTORY_KEY].filter(h => h.type !== 'game');
 }
 
 function reportSaveError(e) {
@@ -248,7 +275,7 @@ function reportSaveError(e) {
 
 function persist(keys) {
   const snapshot = {
-    [STORAGE_KEY]: () => ({ stories: data.stories, games: data.games }),
+    [STORAGE_KEY]: () => ({ stories: data.stories }),
     [HISTORY_KEY]: () => historyData
   };
   if (db) {
@@ -270,7 +297,7 @@ function persist(keys) {
   }
 }
 
-function saveData() { persist([STORAGE_KEY, HISTORY_KEY]); }   // truyện + game + lịch sử
+function saveData() { persist([STORAGE_KEY, HISTORY_KEY]); }   // truyện + lịch sử
 function saveHistory() { persist([HISTORY_KEY]); }              // chỉ lịch sử (nhẹ, dùng khi đang đọc)
 
 // Hiển thị dung lượng dữ liệu ở chân trang (tự đo từ dữ liệu, không phụ thuộc số liệu của trình duyệt)
@@ -298,7 +325,7 @@ async function updateStorageInfo() {
 }
 
 function exportData() {
-  const blob = new Blob([JSON.stringify({ stories: data.stories, games: data.games, history: historyData }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ stories: data.stories, history: historyData }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -315,10 +342,9 @@ function importData(e) {
   reader.onload = evt => {
     try {
       const p = JSON.parse(evt.target.result);
-      if (p.stories && p.games) {
+      if (Array.isArray(p.stories)) {
         data.stories = normalizeStories(p.stories);
-        data.games = p.games;
-        if (p.history) historyData = p.history;
+        if (Array.isArray(p.history)) historyData = p.history.filter(h => h.type !== 'game');
         saveData();
         render();
         renderHistory();
@@ -334,7 +360,8 @@ function importData(e) {
 // ===== TRANG CHỦ: DANH SÁCH =====
 function render() {
   renderStats();
-  const filtered = getList().filter(item => {
+  const pool = data.stories.filter(inMode);   // chỉ hiện truyện thuộc mục đang chọn
+  const filtered = pool.filter(item => {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       const ok = (item.title || '').toLowerCase().includes(q) || (item.author || '').toLowerCase().includes(q)
@@ -360,32 +387,26 @@ function render() {
   if (!filtered.length) {
     container.innerHTML = '';
     emptyMsg.style.display = 'block';
-    emptyMsg.textContent = getList().length ? 'Không tìm thấy kết quả phù hợp.' : 'Chưa có mục nào. Bấm nút “➕ Thêm” ở trên để bắt đầu!';
+    emptyMsg.textContent = pool.length ? 'Không tìm thấy kết quả phù hợp.' : 'Mục này chưa có truyện nào. Bấm nút “➕ Thêm truyện” ở trên để bắt đầu!';
     return;
   }
   emptyMsg.style.display = 'none';
-
-  const isStory = currentTab === 'stories';
-  const ph = isStory ? '📖' : '🎮';
-  const act = isStory ? 'view-detail' : 'open';
 
   container.innerHTML = filtered.map(item => {
     const tags = item.tags || [];
     const tagHtml = tags.slice(0, 4).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')
       + (tags.length > 4 ? `<span class="tag tag-more">+${tags.length - 4}</span>` : '');
     const img = item.image
-      ? `<img src="${escapeHtml(item.image)}" class="item-image" data-ph="${ph}" data-action="${act}" data-id="${item.id}">`
-      : `<div class="item-image-placeholder" data-action="${act}" data-id="${item.id}">${ph}</div>`;
+      ? `<img src="${escapeHtml(item.image)}" class="item-image" data-ph="📖" data-action="view-detail" data-id="${item.id}">`
+      : `<div class="item-image-placeholder" data-action="view-detail" data-id="${item.id}">📖</div>`;
     const n = (item.chapters || []).length;
-    const h = isStory ? historyData.find(x => x.type === 'story' && same(x.itemId, item.id)) : null;
+    const h = historyData.find(x => x.type === 'story' && same(x.itemId, item.id));
     const at = h && n ? Math.min(n, (h.chapterIndex || 0) + 1) : 0;
     const progress = at
       ? `<div class="card-progress"><div class="bar"><i style="width:${Math.round(at / n * 100)}%"></i></div><span>Đọc đến chương ${at}/${n}</span></div>` : '';
-    const linkBtn = item.link ? `<button class="btn-open" data-action="open" data-id="${item.id}" title="Mở link" aria-label="Mở link">🔗${isStory ? '' : ' Mở game'}</button>` : '';
-    const primary = isStory
-      ? `<button class="btn-primary" data-action="read" data-id="${item.id}" data-chapter="${at ? at - 1 : 0}">${at ? '▶ Đọc tiếp' : '📖 Đọc ngay'}</button>`
-      : linkBtn;
-    const tools = `${isStory ? `<button class="btn-secondary grow" data-action="view-detail" data-id="${item.id}" title="Danh sách chương">📜 ${n}</button>${linkBtn}` : ''}
+    const linkBtn = item.link ? `<button class="btn-open" data-action="open" data-id="${item.id}" title="Mở link" aria-label="Mở link">🔗</button>` : '';
+    const primary = `<button class="btn-primary" data-action="read" data-id="${item.id}" data-chapter="${at ? at - 1 : 0}">${at ? '▶ Đọc tiếp' : '📖 Đọc ngay'}</button>`;
+    const tools = `<button class="btn-secondary grow" data-action="view-detail" data-id="${item.id}" title="Danh sách chương">📜 ${n}</button>${linkBtn}
           <button class="btn-edit" data-action="edit" data-id="${item.id}" title="Sửa" aria-label="Sửa">✏️</button>
           <button class="btn-delete" data-action="delete" data-id="${item.id}" title="Xóa" aria-label="Xóa">🗑️</button>`;
     return `
@@ -393,7 +414,7 @@ function render() {
         <button class="btn-fav ${item.isFavorite ? 'active' : ''}" data-action="fav" data-id="${item.id}" title="Yêu thích">⭐</button>
         <div class="item-cover">
           ${img}
-          ${isStory ? `<span class="chapter-badge">${n} chương</span>` : ''}
+          <span class="chapter-badge">${n} chương</span>
           <div class="cover-info">
             <div class="item-title">${escapeHtml(item.title)}</div>
             ${item.author ? `<div class="item-author">${escapeHtml(item.author)}</div>` : ''}
@@ -403,46 +424,41 @@ function render() {
           ${item.description ? `<div class="item-desc">${escapeHtml(item.description)}</div>` : ''}
           ${tagHtml ? `<div class="item-tags">${tagHtml}</div>` : ''}
           ${progress}
-          ${isStory && n ? `<div class="read-bar"><i style="width:${Math.round(readCount(item) / n * 100)}%"></i></div><div class="read-text">Đã đọc ${readCount(item)}/${n} chương</div>` : ''}
+          ${n ? `<div class="read-bar"><i style="width:${Math.round(readCount(item) / n * 100)}%"></i></div><div class="read-text">Đã đọc ${readCount(item)}/${n} chương</div>` : ''}
         </div>
         <div class="item-actions">
-          ${primary ? `<div class="item-primary">${primary}</div>` : ''}
+          <div class="item-primary">${primary}</div>
           <div class="item-tools">${tools}</div>
         </div>
       </article>`;
   }).join('');
 }
 
-// ===== LỊCH SỬ (chỉ lưu tiến trình, ảnh/tiêu đề lấy từ mục gốc) =====
-const findItem = h => (h.type === 'story' ? data.stories : data.games).find(i => same(i.id, h.itemId));
+// ===== LỊCH SỬ (chỉ lưu tiến trình, ảnh/tiêu đề lấy từ truyện gốc) =====
+const findItem = h => data.stories.find(i => same(i.id, h.itemId));
 
 function renderHistory() {
   const container = $('historyList'), emptyMsg = $('emptyHistoryMsg');
-  if (!historyData.length) { container.innerHTML = ''; emptyMsg.style.display = 'block'; return; }
+  const rows = historyData.filter(h => { const it = findItem(h); return it && inMode(it); });   // chỉ lịch sử của mục đang chọn
+  if (!rows.length) { container.innerHTML = ''; emptyMsg.style.display = 'block'; return; }
   emptyMsg.style.display = 'none';
 
-  container.innerHTML = [...historyData].sort((a, b) => b.lastReadAt - a.lastReadAt).map(h => {
-    const isStory = h.type === 'story';
-    const item = findItem(h) || h;
-    const ph = isStory ? '📖' : '🎮';
+  container.innerHTML = rows.sort((a, b) => b.lastReadAt - a.lastReadAt).map(h => {
+    const item = findItem(h);
     const img = item.image
-      ? `<img src="${escapeHtml(item.image)}" class="item-image" data-ph="${ph}">`
-      : `<div class="item-image-placeholder">${ph}</div>`;
-    const link = item.link || h.link;
-    const action = isStory
-      ? `<button type="button" class="btn-continue" data-action="continue-story" data-id="${h.itemId}" data-chapter="${h.chapterIndex || 0}">▶ Đọc tiếp</button>`
-      : (link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="btn-continue">▶ Chơi tiếp</a>` : '');
+      ? `<img src="${escapeHtml(item.image)}" class="item-image" data-ph="📖">`
+      : `<div class="item-image-placeholder">📖</div>`;
     return `
       <div class="item-card">
         ${img}
         <div class="item-body">
           <div class="item-title">${escapeHtml(item.title)}</div>
-          <div class="item-author">${isStory ? '📖 Truyện' : '🎮 Game'}</div>
+          <div class="item-author">📖 Truyện</div>
           <div class="progress-badge">Đang ở: ${escapeHtml(h.progress)}</div>
           <div class="history-time">Lưu lúc: ${new Date(h.lastReadAt).toLocaleString('vi-VN')}</div>
         </div>
         <div class="item-actions">
-          ${action}
+          <button type="button" class="btn-continue" data-action="continue-story" data-id="${h.itemId}" data-chapter="${h.chapterIndex || 0}">▶ Đọc tiếp</button>
           <button class="btn-delete" data-action="delete-hist" data-id="${h.id}">🗑️</button>
         </div>
       </div>`;
@@ -1799,47 +1815,26 @@ function initNameFix() {
   });
 }
 
-// ===== YÊU THÍCH, MODAL GAME =====
+// ===== YÊU THÍCH, MỞ LINK =====
 function toggleFavorite(id) {
   const item = getList().find(i => same(i.id, id));
   if (item) { item.isFavorite = !item.isFavorite; saveData(); render(); }
 }
 
-function openItemModal(id) {
+function openItemLink(id) {
   const item = getList().find(i => same(i.id, id));
-  if (!item || !item.link) return;
-  progressItem = item;
-  const hist = historyData.find(h => same(h.itemId, item.id));
-  $('modalTitle').textContent = `Mở: ${item.title}`;
-  $('modalDesc').textContent = 'Bạn đang chơi đến level/tiến trình nào?';
-  $('progressInput').value = hist ? hist.progress : '';
-  $('historyModal').style.display = 'flex';
-  $('progressInput').focus();
-}
-
-function saveProgressAndOpen() {
-  if (!progressItem) return;
-  const progress = $('progressInput').value.trim();
-  if (progress) upsertHistory({ itemId: progressItem.id, type: 'game', progress, link: progressItem.link, lastReadAt: Date.now() });
-  window.open(progressItem.link, '_blank');
-  closeModal();
-}
-
-function closeModal() {
-  $('historyModal').style.display = 'none';
-  $('progressInput').value = '';
-  progressItem = null;
+  if (item && item.link) window.open(item.link, '_blank', 'noopener');
 }
 
 // ===== FORM THÊM / SỬA =====
 function updateTitles() {
-  const isStory = currentTab !== 'games';
-  $('formTitle').textContent = editingId ? `✏️ Sửa ${isStory ? 'truyện' : 'game'}` : `➕ Thêm ${isStory ? 'truyện' : 'game'} mới`;
-  $('listTitle').textContent = isStory ? '📖 Danh sách truyện' : '🎮 Danh sách game';
+  $('formTitle').textContent = editingId ? '✏️ Sửa truyện' : '➕ Thêm truyện mới';
+  $('listTitle').textContent = currentMode === 'clean' ? '📖 Truyện thanh thủy văn' : '📖 Truyện văn H';
 }
 
 function resetForm() {
   $('addForm').reset();
+  $('storyMode').value = currentMode;
   editingId = null;
   uploadedImage = '';
   $('submitBtn').textContent = 'Thêm mới';
@@ -1866,6 +1861,7 @@ function handleSubmit(e) {
     tags: $('tags').value.split(',').map(t => t.trim()).filter(Boolean),
     chapters: old ? (old.chapters || []) : [],
     characters: old ? (old.characters || []) : [],
+    mode: $('storyMode').value === 'clean' ? 'clean' : 'h',
     isFavorite: old ? !!old.isFavorite : false,
     createdAt: old ? (old.createdAt || Date.now()) : Date.now(),
     updatedAt: Date.now()
@@ -1876,6 +1872,7 @@ function handleSubmit(e) {
   saveData();
   resetForm();
   render();
+  if (item.mode !== currentMode) alert(`Đã lưu “${item.title}” vào mục ${MODE_LABEL[item.mode]}. Gạt công tắc ở đầu trang để xem.`);
 }
 
 function editItem(id) {
@@ -1890,6 +1887,7 @@ function editItem(id) {
   $('image').value = isData ? '' : (item.image || '');
   uploadedImage = isData ? item.image : '';
   $('tags').value = (item.tags || []).join(', ');
+  $('storyMode').value = modeOf(item);
   $('submitBtn').textContent = '💾 Lưu thay đổi';
   $('cancelBtn').style.display = 'inline-block';
   updateTitles();
@@ -1987,6 +1985,8 @@ function initRipple() {
 // ===== KHỞI TẠO =====
 async function init() {
   await loadData();
+  currentMode = uiPrefs.get('mode') === 'clean' ? 'clean' : 'h';
+  applyMode();
   renderFilterRows();
   updateTitles();
   render();
@@ -2010,6 +2010,8 @@ async function init() {
   $('siteBrand').addEventListener('click', () => { if (leaveReaderEdit()) showView('home'); });
   $('addForm').addEventListener('submit', handleSubmit);
   $('cancelBtn').addEventListener('click', resetForm);
+  $('modeToggle').addEventListener('click', () => setMode(currentMode === 'h' ? 'clean' : 'h'));
+  document.querySelectorAll('.mode-label').forEach(l => l.addEventListener('click', () => setMode(l.dataset.mode)));
   $('exportBtn').addEventListener('click', exportData);
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', importData);
@@ -2047,7 +2049,7 @@ async function init() {
     const { action, id } = t.dataset;
     if (action === 'edit') editItem(id);
     else if (action === 'delete') deleteItem(id);
-    else if (action === 'open') openItemModal(id);
+    else if (action === 'open') openItemLink(id);
     else if (action === 'fav') toggleFavorite(id);
     else if (action === 'read') openReader(id, parseInt(t.dataset.chapter, 10) || 0);
     else if (action === 'view-detail') openStoryDetail(id);
@@ -2141,11 +2143,13 @@ async function init() {
     pickWordAt(e.clientX, e.clientY);                    // bấm vào một chữ -> chọn chữ đó để sửa
   });
 
-  // Modal & lịch sử
-  $('cancelProgressBtn').addEventListener('click', closeModal);
-  $('saveProgressBtn').addEventListener('click', saveProgressAndOpen);
+  // Lịch sử
   $('clearHistoryBtn').addEventListener('click', () => {
-    if (confirm('Xóa TOÀN BỘ lịch sử?')) { historyData = []; saveHistory(); renderHistory(); }
+    if (confirm(`Xóa TOÀN BỘ lịch sử của mục ${MODE_LABEL[currentMode]}?`)) {
+      historyData = historyData.filter(h => { const it = findItem(h); return it && !inMode(it); });   // giữ nguyên lịch sử của mục kia
+      saveHistory();
+      renderHistory();
+    }
   });
   $('historyList').addEventListener('click', e => {
     const b = e.target.closest('button[data-action]');
@@ -2191,6 +2195,8 @@ function applyReaderPrefs(save) {
     const [k, v] = b.dataset.rd.split(':');
     b.classList.toggle('active', (k === 'ff' || k === 'th') && rd[k] === v);
   });
+  const dk = document.querySelector('#readerPrefs [data-rd="th:dark"]');   // nền mặc định của từng chế độ
+  if (dk) dk.textContent = currentMode === 'clean' ? '🌊 Xanh nhạt' : '🌙 Tối';
   if (save) try { localStorage.setItem(RD_KEY, JSON.stringify(rd)); } catch (e) { /* bỏ qua */ }
 }
 function initReaderPrefs() {
