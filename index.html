@@ -3,20 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>📚 Kho Lưu Trữ Truyện & Game</title>
+  <title>📚 Kho Lưu Trữ Truyện</title>
+  <meta name="theme-color" content="#12121e">
+  <script>try{if((JSON.parse(localStorage.getItem("archive_ui_prefs"))||{}).mode==="clean")document.documentElement.dataset.mode="clean";}catch(e){}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <div class="header-top">
-      <h1 id="siteBrand" style="cursor:pointer;" title="Về trang chủ">📚 Kho Lưu Trữ Truyện & Game</h1>
+      <h1 id="siteBrand" style="cursor:pointer;" title="Về trang chủ">📚 Kho Lưu Trữ Truyện</h1>
+      <div class="mode-switch">
+        <span class="mode-label" data-mode="clean">Thanh thủy văn</span>
+        <button type="button" id="modeToggle" class="mode-toggle" role="switch" aria-checked="true" aria-label="Văn H" title="Gạt để đổi giữa Thanh thủy văn và Văn H"><span class="mode-knob"></span></button>
+        <span class="mode-label" data-mode="h">Văn H</span>
+      </div>
       <div class="backup-actions">
         <button type="button" id="exportBtn" class="btn-secondary" title="Tải xuống file sao lưu">📤 Sao lưu</button>
         <button type="button" id="importBtn" class="btn-secondary" title="Phục hồi từ file">📥 Phục hồi</button>
         <input type="file" id="importFile" accept=".json" hidden>
       </div>
     </div>
-    <p class="subtitle">Lưu trữ truyện và game của bạn ngay trên trình duyệt</p>
+    <p class="subtitle">Lưu trữ truyện của bạn ngay trên trình duyệt</p>
     <div id="homeStats" class="home-stats"></div>
   </header>
 
@@ -25,7 +32,6 @@
     <div id="viewHome" class="view-page">
       <div class="tabs">
         <button class="tab active" data-tab="stories">📖 Truyện</button>
-        <button class="tab" data-tab="games">🎮 Game</button>
         <button class="tab" data-tab="history">⏱️ Lịch sử</button>
       </div>
 
@@ -57,9 +63,16 @@
             </div>
             <small class="hint">(Nếu chọn file, ảnh sẽ được lưu dưới dạng Base64)</small>
           </div>
+          <div class="form-group">
+            <label for="storyMode">Thuộc mục</label>
+            <select id="storyMode">
+              <option value="clean">Thanh thủy văn</option>
+              <option value="h">Văn H</option>
+            </select>
+          </div>
           <div class="form-group wide">
             <label for="tags">Thẻ (phân cách bằng dấu phẩy)</label>
-            <input type="text" id="tags" placeholder="VD: Hoàn thành, Ngôn tình, Cổ đại">
+            <input type="text" id="tags" placeholder="VD: Hoàn thành, Ngôn tình, Cổ đại, Cha con">
           </div>
           <div class="form-actions">
             <button type="submit" class="btn-primary" id="submitBtn">Thêm mới</button>
@@ -100,7 +113,7 @@
 
       <section id="historySection" class="list-section" style="display:none;">
         <div class="list-header">
-          <h2>⏱️ Lịch sử đọc & chơi</h2>
+          <h2>⏱️ Lịch sử đọc</h2>
           <button type="button" id="clearHistoryBtn" class="btn-delete">🗑️ Xóa toàn bộ</button>
         </div>
         <div id="historyList" class="items-grid"></div>
@@ -223,20 +236,6 @@
     <p>© 2024 Kho Lưu Trữ Cá Nhân — Dữ liệu lưu trên trình duyệt của bạn</p>
     <p id="storageInfo" class="storage-info"></p>
   </footer>
-
-  <!-- MODAL LƯU TIẾN TRÌNH GAME -->
-  <div id="historyModal" class="modal-overlay" style="display:none;">
-    <div class="modal-content">
-      <h3 id="modalTitle">Lưu tiến trình</h3>
-      <p id="modalDesc" class="modal-desc">Nhập level/tiến trình bạn đang chơi dở:</p>
-      <input type="text" id="progressInput" class="modal-input" placeholder="VD: Level 5, Stage 2...">
-      <div class="form-actions" style="justify-content:flex-end;">
-        <button type="button" class="btn-secondary" id="cancelProgressBtn">Hủy</button>
-        <button type="button" class="btn-primary" id="saveProgressBtn">Lưu & Chuyển đến</button>
-      </div>
-    </div>
-  </div>
-
 
   <!-- CỬA SỔ NHÂN VẬT & ẢNH (mở từ nút "Nhân vật" cạnh "Đọc từ đầu") -->
   <div id="characterModal" class="modal-overlay" style="display:none;">
