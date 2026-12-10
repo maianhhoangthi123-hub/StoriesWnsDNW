@@ -63,7 +63,7 @@ button:active:not(:disabled) { transform: scale(.97); }
 .search-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 #searchInput, #sortSelect { padding: .65rem 1rem; background: #161626; border: 1px solid #3d3d5c; border-radius: 8px; color: #e0e0e0; font-size: .9rem; }
 .fav-filter-label { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: #fbbf24; cursor: pointer; background: #161626; padding: .65rem 1rem; border-radius: 8px; border: 1px solid #3d3d5c; user-select: none; }
-#toggleFilterBtn { background: #25253b; border: 1px solid #3d3d5c; color: #a78bfa; }
+#toggleFilterBtn, #moveModeBtn { background: #25253b; border: 1px solid #3d3d5c; color: #a78bfa; }
 .advanced-filter { background: #12121e; border: 1px solid #2d2d44; border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem; }
 .filter-row { display: flex; padding: .75rem 0; border-bottom: 1px solid #25253b; gap: 1rem; }
 .filter-label { font-weight: 700; color: #c4b5fd; min-width: 90px; }
@@ -303,7 +303,7 @@ body.is-resizing, body.is-resizing * { cursor: ns-resize !important; user-select
   .form-group input, .form-group textarea, .form-group select, .form-row-group input, .modal-input { font-size: 16px; }
   .tab { padding: .6rem 1rem; font-size: .95rem; flex: 1; text-align: center; }
   .list-header, .search-actions { flex-direction: column; align-items: stretch; gap: .6rem; }
-  #searchInput, #sortSelect, #toggleFilterBtn { width: 100%; }
+  #searchInput, #sortSelect, #toggleFilterBtn, #moveModeBtn { width: 100%; }
   .fav-filter-label { justify-content: center; }
   .filter-row { flex-direction: column; gap: .5rem; }
   .filter-options { gap: .6rem; }
@@ -487,7 +487,7 @@ html[data-mode="clean"] .btn-primary { background: #2b7fc4; color: #fff; }
 html[data-mode="clean"] .btn-primary:hover { background: #1f6aab; }
 html[data-mode="clean"] .btn-secondary { background: #dcecf9; color: #1e4b73; }
 html[data-mode="clean"] .btn-secondary:hover { background: #c9e0f3; }
-html[data-mode="clean"] #toggleFilterBtn { background: #e6f2fb; border: 1px solid #b4d3ea; color: #1f6aab; }
+html[data-mode="clean"] :is(#toggleFilterBtn, #moveModeBtn) { background: #e6f2fb; border: 1px solid #b4d3ea; color: #1f6aab; }
 html[data-mode="clean"] .fav-filter-label { background: #fff; border-color: #b4d3ea; color: #b45309; }
 
 html[data-mode="clean"] .advanced-filter { background: #f3f9fe; border-color: var(--line); }
@@ -592,3 +592,24 @@ html[data-mode="clean"] #pullNextHint { background: #fff; border-color: #b4d3ea;
 html[data-mode="clean"] #pullNextHint.ready { background: #2b7fc4; border-color: #2b7fc4; color: #fff; }
 html[data-mode="clean"] footer { border-top-color: var(--line); color: #5b7a93; }
 html[data-mode="clean"] .storage-info { color: #5b7a93; }
+
+/* ===== CHUYỂN NHIỀU TRUYỆN SANG MỤC KIA ===== */
+#moveModeBtn.is-active { background: var(--accent); border-color: var(--accent); color: #12121e; }
+.move-bar { position: sticky; top: .6rem; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin-bottom: 1.2rem; padding: .7rem 1rem; background: #1b1b30; border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+.move-info { font-size: .92rem; color: #c9c3e6; }
+.move-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.select-check { display: none; }
+#itemsList.select-mode .item-card { cursor: pointer; }
+#itemsList.select-mode :is(.item-actions, .btn-fav, .chapter-badge) { display: none; }
+#itemsList.select-mode .select-check { position: absolute; left: 10px; top: 10px; z-index: 12; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; background: rgba(0,0,0,.45); color: transparent; font-size: 1rem; font-weight: 700; }
+#itemsList.select-mode .select-check.on { background: var(--accent); border-color: var(--accent); color: #12121e; }
+#itemsList .item-card.is-selected { box-shadow: 0 0 0 3px var(--accent); }
+@media (max-width: 768px) {
+  .move-bar { flex-direction: column; align-items: stretch; }
+  .move-actions button { flex: 1 1 auto; }
+  #itemsList.select-mode .select-check { left: 6px; top: 6px; width: 24px; height: 24px; font-size: .9rem; }
+}
+html[data-mode="clean"] #moveModeBtn.is-active { background: #2b7fc4; border-color: #2b7fc4; color: #fff; }
+html[data-mode="clean"] .move-bar { background: #fff; box-shadow: 0 8px 22px rgba(30,70,110,.22); }
+html[data-mode="clean"] .move-info { color: #2f4f69; }
+html[data-mode="clean"] #itemsList.select-mode .select-check.on { color: #fff; }
