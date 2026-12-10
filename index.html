@@ -96,6 +96,7 @@
             </select>
             <label class="fav-filter-label"><input type="checkbox" id="filterFavorites"> ⭐ Chỉ hiện yêu thích</label>
             <button type="button" id="toggleFilterBtn" class="btn-secondary">⚙️ Bộ lọc</button>
+            <button type="button" id="moveModeBtn" class="btn-secondary" title="Chọn nhiều truyện rồi chuyển sang mục kia">🔀 Sang thanh thủy văn</button>
           </div>
         </div>
 
@@ -104,6 +105,17 @@
           <div id="filterRows"></div>
           <div class="filter-actions">
             <button type="button" id="clearFilterBtn" class="btn-delete">Xóa tất cả bộ lọc</button>
+          </div>
+        </div>
+
+        <!-- Thanh chọn truyện để chuyển mục (chỉ hiện khi bấm nút "Chuyển sang ...") -->
+        <div id="moveBar" class="move-bar" style="display:none;">
+          <span id="moveInfo" class="move-info"></span>
+          <div class="move-actions">
+            <button type="button" id="moveAllBtn" class="btn-secondary">Chọn hết</button>
+            <button type="button" id="moveNoneBtn" class="btn-secondary">Bỏ chọn</button>
+            <button type="button" id="moveCancelBtn" class="btn-secondary">Hủy</button>
+            <button type="button" id="moveGoBtn" class="btn-primary" disabled>➡️ Chuyển</button>
           </div>
         </div>
 
