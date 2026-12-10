@@ -8,7 +8,7 @@ const FILTERS = {
   'Mối quan hệ': ['Cha con', 'Mẹ con', 'Anh em', 'Chị em', 'Ông cháu', 'Họ hàng', 'Gia đình', 'Sư đồ', 'Chủ tớ', 'Thanh mai trúc mã', 'Bạn bè', 'Oan gia', 'Đồng nghiệp', 'Cấp trên cấp dưới', 'Vợ chồng', 'Hôn nhân hợp đồng', 'Hôn ước'],
   'Thời đại': ['Cổ đại', 'Cận đại', 'Hiện đại', 'Tương lai', 'Giả tưởng lịch sử'],
   'Kết thúc': ['HE', 'SE', 'OE'],
-  'Loại hình': ['Loạn luân','Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
+  'Loại hình': ['Loạn Luân','Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
   'Bàn tay vàng': ['Vô hệ thống', 'Vô bàn tay vàng', 'Vô hậu cung', 'Nộp bàn tay vàng', 'Tùy thân gia gia', 'Ma Vương phụ thể', 'Hệ thống', 'Song hệ thống', 'Nhiều hệ thống', 'Thương thành', 'Rút thăm trúng thưởng', 'Tùy thân không gian', 'Linh tuyền', 'Tool mô phỏng', 'Hợp thành', 'App', 'Group chat', 'Cẩm lý thể chất', 'Thấu thị', 'Thôi miên', 'Đọc tâm', 'Ngôn linh', 'Đánh dấu', 'Đọc đương', 'Hồi đương', 'Vô hiệu hóa', 'Kịch thấu', 'Tiên tri', 'Ngộ tính', 'Làn đạn', 'Nghe hiểu động vật', 'Nghe hiểu thực vật', 'Duy ngã độc pháp', 'Hệ thống điểm danh', 'Hệ thống nhiệm vụ', 'Hệ thống chế tạo', 'Hệ thống nuôi dưỡng'],
   'Đồng nhân tác phẩm Nhật': ['Saki','Naruto', 'One Piece', 'Dragon Ball', 'Bleach', 'Pokemon', 'Conan', 'Hunter x Hunter', 'Attack on Titan', 'Kimetsu no Yaiba', 'Jujutsu Kaisen', 'My Hero Academia', 'Tokyo Revengers', 'Haikyuu!!', 'Kuroko no basket', 'Hoàng tử Tennis', 'SLAM DUNK', 'Blue Lock', 'Fairy Tail', 'Gintama', 'Bungo Stray Dogs', 'Death Note', 'Fate', 'JOJO', 'Hitman Reborn', 'Kamen Rider', 'Ultraman', 'Doraemon', 'Touken Ranbu', 'Tokyo Ghoul', 'Fullmetal Alchemist', 'Kuroshitsuji', 'Chainsaw Man', 'One-Punch Man', 'Sword Art Online', 'Inuyasha'],
   'Đồng nhân phương Tây': ['Harry Potter', 'Marvel', 'DC', 'Star Wars', 'Game of Thrones', 'Supernatural', 'Sherlock'],
@@ -22,6 +22,9 @@ let data = { stories: [] };
 let historyData = [];
 let currentTab = 'stories';
 let currentMode = 'h';   // 'clean' = Thanh thủy văn · 'h' = Văn H
+let moveMode = false;    // đang chọn truyện để chuyển sang mục kia
+const moveSel = new Set();
+let shownIds = [];       // id các truyện đang hiện trong danh sách (để "Chọn hết")
 let editingId = null;
 let searchQuery = '';
 let activeFilters = {};
@@ -101,6 +104,7 @@ function applyMode() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = currentMode === 'clean' ? '#d3e8f7' : '#12121e';
   updateTitles();
+  updateMoveUI();
   applyReaderPrefs();
 }
 
@@ -109,11 +113,54 @@ function setMode(mode) {
   if (!leaveReaderEdit()) return;      // đang sửa chương dở thì hỏi trước
   currentMode = mode;
   uiPrefs.set('mode', mode);
+  setMoveMode(false, false);
   resetForm();
   applyMode();
   showView('home');
   render();
   renderHistory();
+}
+
+// ===== CHUYỂN NHIỀU TRUYỆN SANG MỤC KIA =====
+const otherMode = () => (currentMode === 'h' ? 'clean' : 'h');
+
+function setMoveMode(on, redraw = true) {
+  moveMode = on;
+  if (!on) moveSel.clear();
+  $('moveBar').style.display = on ? 'flex' : 'none';
+  $('itemsList').classList.toggle('select-mode', on);
+  $('moveModeBtn').classList.toggle('is-active', on);
+  updateMoveUI();
+  if (redraw) render();
+}
+
+function updateMoveUI() {
+  const n = moveSel.size, t = MODE_LABEL[otherMode()];
+  $('moveModeBtn').textContent = `🔀 Sang ${t.toLowerCase().replace('văn h', 'văn H')}`;
+  $('moveInfo').textContent = n ? `Đã chọn ${n} truyện.` : 'Bấm vào truyện để chọn.';
+  $('moveGoBtn').textContent = `➡️ Chuyển${n ? ` ${n} truyện` : ''} sang ${t}`;
+  $('moveGoBtn').disabled = !n;
+}
+
+function toggleMoveSel(card) {
+  const id = card.dataset.id;
+  const on = !moveSel.has(id);
+  if (on) moveSel.add(id); else moveSel.delete(id);
+  card.classList.toggle('is-selected', on);
+  const c = card.querySelector('.select-check');
+  if (c) c.classList.toggle('on', on);
+  updateMoveUI();
+}
+
+function moveSelected() {
+  const n = moveSel.size;
+  if (!n) return;
+  const target = otherMode();
+  data.stories.forEach(s => { if (moveSel.has(String(s.id))) s.mode = target; });
+  saveData();
+  setMoveMode(false);
+  renderHistory();
+  alert(`Đã chuyển ${n} truyện sang mục ${MODE_LABEL[target]}.`);
 }
 
 // Mở / đóng bảng thêm-sửa (mặc định đóng để danh sách lên trước)
@@ -383,6 +430,11 @@ function render() {
     return (b.createdAt || 0) - (a.createdAt || 0);
   });
 
+  shownIds = filtered.map(i => String(i.id));
+  if (moveMode) {   // truyện bị ẩn bởi tìm kiếm/bộ lọc thì bỏ khỏi phần đã chọn, số đếm luôn khớp với cái đang thấy
+    [...moveSel].forEach(id => { if (!shownIds.includes(id)) moveSel.delete(id); });
+    updateMoveUI();
+  }
   const container = $('itemsList'), emptyMsg = $('emptyMessage');
   if (!filtered.length) {
     container.innerHTML = '';
@@ -410,7 +462,8 @@ function render() {
           <button class="btn-edit" data-action="edit" data-id="${item.id}" title="Sửa" aria-label="Sửa">✏️</button>
           <button class="btn-delete" data-action="delete" data-id="${item.id}" title="Xóa" aria-label="Xóa">🗑️</button>`;
     return `
-      <article class="item-card">
+      <article class="item-card${moveSel.has(String(item.id)) ? ' is-selected' : ''}" data-id="${item.id}">
+        <span class="select-check${moveSel.has(String(item.id)) ? ' on' : ''}" aria-hidden="true">✓</span>
         <button class="btn-fav ${item.isFavorite ? 'active' : ''}" data-action="fav" data-id="${item.id}" title="Yêu thích">⭐</button>
         <div class="item-cover">
           ${img}
@@ -1909,6 +1962,7 @@ function deleteItem(id) {
 // ===== TAB & BỘ LỌC =====
 function switchTab(tab) {
   currentTab = tab;
+  setMoveMode(false, false);
   const isHistory = tab === 'history';
   $('historySection').style.display = isHistory ? 'block' : 'none';
   $('addSection').style.display = isHistory ? 'none' : '';
@@ -2042,8 +2096,18 @@ async function init() {
   });
   $('advancedFilter').addEventListener('change', handleFilterChange);
   $('clearFilterBtn').addEventListener('click', clearFilters);
+  $('moveModeBtn').addEventListener('click', () => setMoveMode(!moveMode));
+  $('moveCancelBtn').addEventListener('click', () => setMoveMode(false));
+  $('moveAllBtn').addEventListener('click', () => { shownIds.forEach(id => moveSel.add(id)); render(); });
+  $('moveNoneBtn').addEventListener('click', () => { moveSel.clear(); render(); });
+  $('moveGoBtn').addEventListener('click', moveSelected);
 
   $('itemsList').addEventListener('click', e => {
+    if (moveMode) {   // đang chọn truyện: bấm vào thẻ chỉ để chọn / bỏ chọn
+      const card = e.target.closest('.item-card');
+      if (card && card.dataset.id) toggleMoveSel(card);
+      return;
+    }
     const t = e.target.closest('[data-action]');
     if (!t) return;
     const { action, id } = t.dataset;
