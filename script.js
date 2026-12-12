@@ -8,7 +8,7 @@ const FILTERS = {
   'Mối quan hệ': ['Cha con', 'Mẹ con', 'Anh em', 'Chị em', 'Ông cháu', 'Họ hàng', 'Gia đình', 'Sư đồ', 'Chủ tớ', 'Thanh mai trúc mã', 'Bạn bè', 'Oan gia', 'Đồng nghiệp', 'Cấp trên cấp dưới', 'Vợ chồng', 'Hôn nhân hợp đồng', 'Hôn ước'],
   'Thời đại': ['Cổ đại', 'Cận đại', 'Hiện đại', 'Tương lai', 'Giả tưởng lịch sử'],
   'Kết thúc': ['HE', 'SE', 'OE'],
-  'Loại hình': ['Loạn Luân','Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
+  'Loại hình': ['Loạn luân','Tình cảm', 'Làm sự nghiệp', 'Tiên hiệp', 'Huyền huyễn', 'Khoa học viễn tưởng', 'Mạt thế', 'Sinh tồn', 'Tranh bá', 'Võ hiệp', 'Trinh thám', 'Kinh dị', 'Quan trường', 'Kinh thương', 'Quân sự', 'Xây dựng', 'Làm ruộng', 'Huyền học', 'Phim ảnh', 'Manga anime'],
   'Bàn tay vàng': ['Vô hệ thống', 'Vô bàn tay vàng', 'Vô hậu cung', 'Nộp bàn tay vàng', 'Tùy thân gia gia', 'Ma Vương phụ thể', 'Hệ thống', 'Song hệ thống', 'Nhiều hệ thống', 'Thương thành', 'Rút thăm trúng thưởng', 'Tùy thân không gian', 'Linh tuyền', 'Tool mô phỏng', 'Hợp thành', 'App', 'Group chat', 'Cẩm lý thể chất', 'Thấu thị', 'Thôi miên', 'Đọc tâm', 'Ngôn linh', 'Đánh dấu', 'Đọc đương', 'Hồi đương', 'Vô hiệu hóa', 'Kịch thấu', 'Tiên tri', 'Ngộ tính', 'Làn đạn', 'Nghe hiểu động vật', 'Nghe hiểu thực vật', 'Duy ngã độc pháp', 'Hệ thống điểm danh', 'Hệ thống nhiệm vụ', 'Hệ thống chế tạo', 'Hệ thống nuôi dưỡng'],
   'Đồng nhân tác phẩm Nhật': ['Saki','Naruto', 'One Piece', 'Dragon Ball', 'Bleach', 'Pokemon', 'Conan', 'Hunter x Hunter', 'Attack on Titan', 'Kimetsu no Yaiba', 'Jujutsu Kaisen', 'My Hero Academia', 'Tokyo Revengers', 'Haikyuu!!', 'Kuroko no basket', 'Hoàng tử Tennis', 'SLAM DUNK', 'Blue Lock', 'Fairy Tail', 'Gintama', 'Bungo Stray Dogs', 'Death Note', 'Fate', 'JOJO', 'Hitman Reborn', 'Kamen Rider', 'Ultraman', 'Doraemon', 'Touken Ranbu', 'Tokyo Ghoul', 'Fullmetal Alchemist', 'Kuroshitsuji', 'Chainsaw Man', 'One-Punch Man', 'Sword Art Online', 'Inuyasha'],
   'Đồng nhân phương Tây': ['Harry Potter', 'Marvel', 'DC', 'Star Wars', 'Game of Thrones', 'Supernatural', 'Sherlock'],
@@ -20,7 +20,7 @@ const FILTERS = {
 const $ = id => document.getElementById(id);
 let data = { stories: [] };
 let historyData = [];
-let currentTab = 'stories';
+let currentTab = 'dashboard';
 let currentMode = 'h';   // 'clean' = Thanh thủy văn · 'h' = Văn H
 let moveMode = false;    // đang chọn truyện để chuyển sang mục kia
 const moveSel = new Set();
@@ -404,8 +404,56 @@ function importData(e) {
   e.target.value = '';
 }
 
+// ===== TRANG CHỦ DẠNG BẢNG TIN (banner, gợi ý, vừa đọc, yêu thích, thể loại, mới cập nhật) =====
+const bgOf = it => (it.image ? ` style="background-image:url('${escapeHtml(it.image)}')"` : '');
+const dayHash = s => { let h = 0; for (const c of s + new Date().toDateString()) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
+const ago = ts => { if (!ts) return ''; const m = Math.max(1, Math.round((Date.now() - ts) / 60000)); return m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.round(m / 60)} giờ trước` : `${Math.round(m / 1440)} ngày trước`; };
+const progOf = it => { const n = (it.chapters || []).length, h = historyData.find(x => x.type === 'story' && same(x.itemId, it.id)); return { n, at: h && n ? Math.min(n, (h.chapterIndex || 0) + 1) : 0 }; };
+
+function renderDash() {
+  const el = $('dashSection'), E = escapeHtml;
+  const pool = data.stories.filter(inMode);
+  if (!pool.length) { el.innerHTML = `<div class="d-empty">📚 Mục ${MODE_LABEL[currentMode]} chưa có truyện.<br><button class="btn-primary" data-act="tab" data-v="stories">➕ Vào mục Truyện để thêm</button></div>`; return; }
+  const recent = historyData.map(h => ({ h, s: findItem(h) })).filter(x => x.s && inMode(x.s)).sort((a, b) => b.h.lastReadAt - a.h.lastReadAt).slice(0, 4);
+  const byNew = [...pool].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  const hero = (recent[0] && recent[0].s) || pool.find(s => s.isFavorite) || byNew[0];
+  const picks = pool.filter(s => s !== hero).sort((a, b) => dayHash(String(a.id)) - dayHash(String(b.id))).slice(0, 3);
+  const favs = pool.filter(s => s.isFavorite).slice(0, 6);
+  const genres = [];
+  ['Loại hình', 'Giới tính', 'Mối quan hệ', 'Thời đại'].forEach(cat => FILTERS[cat].forEach(t => {
+    const m = pool.filter(s => (s.tags || []).some(x => x.toLowerCase() === t.toLowerCase()));
+    if (m.length) genres.push([t, m]);
+  }));
+  genres.sort((a, b) => b[1].length - a[1].length);
+  const p = progOf(hero), go = p.at ? p.at - 1 : 0;
+  const mini = it => `<div class="d-mini" data-act="detail" data-id="${it.id}"><div class="dimg"${bgOf(it)}></div><div class="d-info"><b>${E(it.title)}</b><small>${(it.chapters || []).length} chương</small></div></div>`;
+  const row = (it, extra, act = 'detail', ch = 0) => `<div class="d-card" data-act="${act}" data-id="${it.id}" data-ch="${ch}"><div class="dimg"${bgOf(it)}></div><div class="d-info"><b>${E(it.title)}</b>${extra}</div></div>`;
+  el.innerHTML = `
+    <div class="d-top"><input id="dashSearch" type="search" placeholder="🔍 Tìm truyện, tác giả, thẻ... rồi nhấn Enter"></div>
+    <div class="d-hero"${hero.image ? ` style="--img:url('${E(hero.image)}')"` : ''}>
+      <div>
+        <div class="d-badges"><span>📖 ${p.n} chương</span>${p.at ? `<span>▶ Đã đọc ${p.at}/${p.n}</span>` : ''}${hero.isFavorite ? '<span>⭐ Yêu thích</span>' : ''}${(hero.tags || []).slice(0, 3).map(t => `<span>${E(t)}</span>`).join('')}</div>
+        <h2>${E(hero.title)}</h2>
+        ${hero.author ? `<small>${E(hero.author)}</small>` : ''}
+        <p class="d-desc">${E(hero.description || 'Chưa có mô tả.')}</p>
+        <div class="d-btns">
+          <button class="btn-primary" data-act="read" data-id="${hero.id}" data-ch="${go}">${p.at ? `▶ Đọc tiếp (Ch. ${p.at})` : '📖 Đọc ngay'}</button>
+          <button class="btn-secondary" data-act="detail" data-id="${hero.id}">📜 Chi tiết</button>
+          <button class="btn-secondary" data-act="fav" data-id="${hero.id}">${hero.isFavorite ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button>
+        </div>
+      </div>
+      ${picks.length ? `<div class="d-side"><h3>✨ Gợi ý hôm nay</h3>${picks.map(mini).join('')}</div>` : ''}
+    </div>
+    ${recent.length ? `<h3 class="d-h">🕘 Vừa đọc gần đây</h3><div class="d-row">${recent.map(({ h, s }) => { const q = progOf(s); return row(s, `<small>Ch. ${q.at}/${q.n}</small><div class="d-bar"><i style="width:${q.n ? Math.round(q.at / q.n * 100) : 0}%"></i></div>`, 'read', q.at ? q.at - 1 : 0).replace('</div></div>', '</div><span class="d-chip">Đọc tiếp</span></div>'); }).join('')}</div>` : ''}
+    ${favs.length ? `<h3 class="d-h">⭐ Truyện yêu thích</h3><div class="d-posters">${favs.map(s => `<div class="d-poster" data-act="detail" data-id="${s.id}"${bgOf(s)}><div class="d-pinfo"><b>${E(s.title)}</b><small>${(s.chapters || []).length} chương</small></div></div>`).join('')}</div>` : ''}
+    ${genres.length ? `<h3 class="d-h">🧭 Khám phá theo thể loại</h3><div class="d-genres">${genres.slice(0, 6).map(([t, m]) => { const im = m.find(s => s.image); return `<div class="d-genre" data-act="genre" data-v="${E(t)}"${im ? bgOf(im) : ''}><b>${E(t)}</b><small>${m.length} truyện</small></div>`; }).join('')}</div>` : ''}
+    <h3 class="d-h">🔄 Mới cập nhật</h3>
+    <div class="d-row">${byNew.slice(0, 6).map(s => { const t = s.updatedAt || s.createdAt, fresh = Date.now() - t < 3 * 864e5; return row(s, `<small>Ch. ${(s.chapters || []).length}${t ? ` · ${ago(t)}` : ''}</small>`).replace('</div></div>', `</div>${fresh ? '<span class="d-chip">Mới</span>' : ''}</div>`); }).join('')}</div>`;
+}
+
 // ===== TRANG CHỦ: DANH SÁCH =====
 function render() {
+  renderDash();
   renderStats();
   const pool = data.stories.filter(inMode);   // chỉ hiện truyện thuộc mục đang chọn
   const filtered = pool.filter(item => {
@@ -1963,11 +2011,13 @@ function deleteItem(id) {
 function switchTab(tab) {
   currentTab = tab;
   setMoveMode(false, false);
-  const isHistory = tab === 'history';
+  const isHistory = tab === 'history', isDash = tab === 'dashboard';
+  $('dashSection').style.display = isDash ? 'block' : 'none';
   $('historySection').style.display = isHistory ? 'block' : 'none';
-  $('addSection').style.display = isHistory ? 'none' : '';
-  $('listSection').style.display = isHistory ? 'none' : 'block';
+  $('addSection').style.display = isHistory || isDash ? 'none' : '';
+  $('listSection').style.display = isHistory || isDash ? 'none' : 'block';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  if (isDash) { renderDash(); return; }
   if (isHistory) { renderHistory(); return; }
   resetForm();
   searchQuery = '';
@@ -2101,6 +2151,20 @@ async function init() {
   $('moveAllBtn').addEventListener('click', () => { shownIds.forEach(id => moveSel.add(id)); render(); });
   $('moveNoneBtn').addEventListener('click', () => { moveSel.clear(); render(); });
   $('moveGoBtn').addEventListener('click', moveSelected);
+  $('dashSection').addEventListener('click', e => {
+    const t = e.target.closest('[data-act]');
+    if (!t) return;
+    const a = t.dataset.act, id = t.dataset.id;
+    if (a === 'read') openReader(id, parseInt(t.dataset.ch, 10) || 0);
+    else if (a === 'detail') openStoryDetail(id);
+    else if (a === 'fav') toggleFavorite(id);
+    else if (a === 'tab') switchTab(t.dataset.v);
+    else if (a === 'genre') { switchTab('stories'); $('searchInput').value = searchQuery = t.dataset.v; render(); }
+  });
+  $('dashSection').addEventListener('keydown', e => {
+    if (e.target.id === 'dashSearch' && e.key === 'Enter') { const q = e.target.value.trim(); switchTab('stories'); $('searchInput').value = searchQuery = q; render(); }
+  });
+  $('siteBrand').addEventListener('click', () => switchTab('dashboard'));
 
   $('itemsList').addEventListener('click', e => {
     if (moveMode) {   // đang chọn truyện: bấm vào thẻ chỉ để chọn / bỏ chọn
