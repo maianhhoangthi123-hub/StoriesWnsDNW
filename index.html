@@ -31,11 +31,14 @@
     <!-- VIEW 1: TRANG CHỦ -->
     <div id="viewHome" class="view-page">
       <div class="tabs">
-        <button class="tab active" data-tab="stories">📖 Truyện</button>
+        <button class="tab active" data-tab="dashboard">🏠 Trang chủ</button>
+        <button class="tab" data-tab="stories">📖 Truyện</button>
         <button class="tab" data-tab="history">⏱️ Lịch sử</button>
       </div>
 
-      <section id="addSection" class="add-section">
+      <section id="dashSection" class="dash"></section>
+
+      <section id="addSection" class="add-section" style="display:none;">
         <h2 id="formTitle">➕ Thêm truyện mới</h2>
         <form id="addForm">
           <div class="form-group">
@@ -81,7 +84,7 @@
         </form>
       </section>
 
-      <section id="listSection" class="list-section">
+      <section id="listSection" class="list-section" style="display:none;">
         <div class="list-header">
           <div class="list-title-row">
             <h2 id="listTitle">📖 Danh sách truyện</h2>
