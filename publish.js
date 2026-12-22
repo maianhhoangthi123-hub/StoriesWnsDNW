@@ -77,15 +77,31 @@
     status('⬇️ Đã tải bản đã đăng về máy này.');
   }
 
-  async function setup() {
+  function setup() {
     const guess = location.hostname.endsWith('.github.io')
       ? `${location.hostname.split('.')[0]}/${location.pathname.split('/')[1] || location.hostname}` : '';
-    const repo = prompt('Tên kho GitHub (dạng ten-tai-khoan/ten-kho):', guess);
-    const token = repo && prompt('Dán GitHub token (quyền Contents: Read and write cho đúng kho này):');
-    if (!token) return;
-    cfg = { repo: repo.trim(), token: token.trim() };
-    try { await api(''); set(CFG, cfg); location.reload(); }
-    catch (e) { cfg = null; alert(e.message); }
+    const d = document.createElement('dialog');
+    d.className = 'login-box';
+    d.innerHTML = `<form><h2>Đăng nhập chủ trang</h2>
+      <label>Kho GitHub<input name="repo" placeholder="ten-tai-khoan/ten-kho" autocomplete="username" required></label>
+      <label>Token<span class="pw"><input name="token" type="password" placeholder="GitHub token" autocomplete="current-password" required>
+        <button type="button" data-eye aria-label="Hiện hoặc ẩn token">👁</button></span></label>
+      <p class="err" role="alert"></p>
+      <button class="go">ĐĂNG NHẬP</button>
+      <button type="button" data-close>Đóng</button></form>`;
+    document.body.append(d);
+    const f = d.querySelector('form'), err = d.querySelector('.err');
+    f.elements.repo.value = guess;
+    d.querySelector('[data-eye]').onclick = () => { const t = f.elements.token; t.type = t.type === 'password' ? 'text' : 'password'; };
+    d.querySelector('[data-close]').onclick = () => d.close();
+    d.onclose = () => d.remove();
+    f.onsubmit = async e => {
+      e.preventDefault(); err.textContent = '⏳ Đang kiểm tra…';
+      cfg = { repo: f.elements.repo.value.trim(), token: f.elements.token.value.trim() };
+      try { await api(''); set(CFG, cfg); location.reload(); }
+      catch (x) { cfg = null; err.textContent = x.message; }
+    };
+    d.showModal();
   }
 
   function buildBar() {
