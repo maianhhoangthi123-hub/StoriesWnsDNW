@@ -657,3 +657,25 @@ html[data-mode="clean"] .d-chip { color: #fff; }
 .d-genre > * { position: relative; }
 .d-empty { padding: 3rem 1rem; text-align: center; line-height: 2.2; color: var(--dm); }
 @media (max-width: 768px) { .d-hero { grid-template-columns: 1fr; padding: 1.1rem; } .d-hero::before { inset: 0; opacity: .22; } }
+
+/* Truyện được phóng to */
+.item-card, .d-card, .d-poster, .d-mini { transition: transform .25s, box-shadow .25s; }
+.fx-on { position: relative; z-index: 5; transform: scale(1.08) !important; box-shadow: 0 14px 34px rgba(124,58,237,.55) !important; }
+.fx-on .cover-info { visibility: hidden; }
+.fx-info { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-end; text-align: left; }
+.fx-info b { width: 100%; font-size: 1.05rem; color: #fff; }
+.fx-info span { font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: #7c3aed; color: #fff; }
+.item-cover .fx-info, .d-poster > .fx-info { position: absolute; inset: 0; padding: 10px; overflow: hidden; background: linear-gradient(transparent 20%, rgba(0,0,0,.92)); pointer-events: none; }
+.d-poster .d-pinfo:has(~ .fx-info) { visibility: hidden; }
+
+/* Khung đăng nhập kiểu kính mờ */
+.login-box { width: min(340px, 92vw); border: 1px solid #fff; border-radius: 28px; padding: 26px; background: rgba(230,232,236,.92); color: #16161d; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.login-box::backdrop { background: rgba(10,10,20,.6); backdrop-filter: blur(8px); }
+.login-box form { display: flex; flex-direction: column; gap: 12px; }
+.login-box h2 { text-align: center; color: #16161d; font-size: 1.3rem; }
+.login-box label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #16161d; }
+.login-box input { width: 100%; padding: 10px 12px; border: 1px solid #b9bcc4; border-radius: 8px; background: #fff; color: #16161d; }
+.login-box .pw { display: flex; gap: 6px; }
+.login-box button { border: 0; background: none; color: #16161d; cursor: pointer; }
+.login-box .go { padding: 12px; border-radius: 8px; color: #fff; font-weight: 700; background: linear-gradient(90deg, #1e6fe0, #22d3e0); }
+.login-box .err { font-size: .82rem; color: #b00020; }
