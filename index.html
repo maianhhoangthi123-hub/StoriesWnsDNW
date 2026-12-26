@@ -7,6 +7,93 @@
   <meta name="theme-color" content="#12121e">
   <script>try{if((JSON.parse(localStorage.getItem("archive_ui_prefs"))||{}).mode==="clean")document.documentElement.dataset.mode="clean";}catch(e){}</script>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* === STYLE ĐĂNG NHẬP / ĐĂNG KÝ ĐỒNG BỘ GIAO DIỆN === */
+    .auth-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .user-profile {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .user-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .auth-modal-box {
+      max-width: 400px;
+      width: 100%;
+      background: #1e1e2f;
+      color: #f3f4f6;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    html[data-mode="clean"] .auth-modal-box {
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #e5e7eb;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(156, 163, 175, 0.35);
+      background: transparent;
+      color: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: #6366f1;
+      border-color: #6366f1;
+      color: #ffffff;
+    }
+    #authForm {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #authForm input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(156, 163, 175, 0.4);
+      background: rgba(255, 255, 255, 0.06);
+      color: inherit;
+      font-size: 0.95rem;
+    }
+    html[data-mode="clean"] #authForm input {
+      background: #f9fafb;
+      color: #111827;
+    }
+    #authForm input:focus {
+      outline: none;
+      border-color: #6366f1;
+    }
+    .auth-error {
+      color: #f87171;
+      font-size: 0.85rem;
+      margin: 0;
+      min-height: 18px;
+    }
+    html[data-mode="clean"] .auth-error {
+      color: #dc2626;
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -21,6 +108,13 @@
         <button type="button" id="exportBtn" class="btn-secondary" title="Tải xuống file sao lưu">📤 Sao lưu</button>
         <button type="button" id="importBtn" class="btn-secondary" title="Phục hồi từ file">📥 Phục hồi</button>
         <input type="file" id="importFile" accept=".json" hidden>
+        <div id="authNav" class="auth-nav">
+          <button type="button" id="btnOpenAuth" class="btn-primary">👤 Đăng nhập</button>
+          <div id="userProfile" class="user-profile" style="display:none;">
+            <span id="userDisplayName" class="user-name"></span>
+            <button type="button" id="btnLogout" class="btn-secondary">Đăng xuất</button>
+          </div>
+        </div>
       </div>
     </div>
     <p class="subtitle">Lưu trữ truyện của bạn ngay trên trình duyệt</p>
@@ -282,7 +376,6 @@
     </div>
   </div>
 
-
   <!-- CỬA SỔ LẤY CHƯƠNG TỪ LINK (mở từ nút "Lấy từ link" ở phần Quản lý chương) -->
   <div id="importModal" class="modal-overlay" style="display:none;">
     <div class="modal-content import-modal">
@@ -330,6 +423,29 @@
     </div>
   </div>
 
+  <!-- CỬA SỔ ĐĂNG NHẬP / ĐĂNG KÝ TÀI KHOẢN -->
+  <div id="authModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content auth-modal-box">
+      <div class="section-title-bar">
+        <h3 id="authModalHeading">👤 Tài khoản</h3>
+        <button type="button" id="btnCloseAuth" class="btn-secondary">✖ Đóng</button>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-tab="login">Đăng nhập</button>
+        <button type="button" class="auth-tab" data-tab="register">Đăng ký</button>
+      </div>
+      <form id="authForm">
+        <div id="registerFields" style="display:none;">
+          <input type="text" id="authName" placeholder="Tên hiển thị" autocomplete="name">
+        </div>
+        <input type="email" id="authEmail" placeholder="Email của bạn" autocomplete="email" required>
+        <input type="password" id="authPassword" placeholder="Mật khẩu (tối thiểu 6 ký tự)" minlength="6" autocomplete="current-password" required>
+        <p id="authError" class="auth-error"></p>
+        <button type="submit" id="authSubmitBtn" class="btn-primary">Đăng nhập</button>
+      </form>
+    </div>
+  </div>
+
   <!-- KHUNG SỬA TÊN NHANH (hiện khi bôi chọn / bấm vào một chữ trong trang đọc) -->
   <div id="nameFixBox" class="name-fix-box" style="display:none;" role="dialog" aria-label="Sửa tên">
     <div class="name-fix-head">
@@ -353,7 +469,132 @@
   </div>
 
   <script src="script.js"></script>
-  <script src="publish.js"></script>
-  <script src="focus.js"></script>
+
+  <!-- FIREBASE AUTH SDK & XỬ LÝ TÀI KHOẢN -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script>
+    (function initAuthSystem() {
+      const firebaseConfig = {
+        apiKey: "AIzaSyBTymKGi7_7UCNVuuKyNwVgTG7AAnlqX4s",
+        authDomain: "kho-luu-89ff1.firebaseapp.com",
+        projectId: "kho-luu-89ff1",
+        storageBucket: "kho-luu-89ff1.firebasestorage.app",
+        messagingSenderId: "873309634476",
+        appId: "1:873309634476:web:f0afb38c862f58041f0409",
+        measurementId: "G-5MFZ1BG747"
+      };
+
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      const auth = firebase.auth();
+
+      let authMode = "login";
+      const authModal = document.getElementById("authModal");
+      const authForm = document.getElementById("authForm");
+      const authError = document.getElementById("authError");
+      const registerFields = document.getElementById("registerFields");
+      const authSubmitBtn = document.getElementById("authSubmitBtn");
+      const btnOpenAuth = document.getElementById("btnOpenAuth");
+      const btnCloseAuth = document.getElementById("btnCloseAuth");
+      const btnLogout = document.getElementById("btnLogout");
+      const userProfile = document.getElementById("userProfile");
+      const userDisplayName = document.getElementById("userDisplayName");
+
+      btnOpenAuth.addEventListener("click", () => {
+        authError.textContent = "";
+        authModal.style.display = "flex";
+      });
+
+      btnCloseAuth.addEventListener("click", () => {
+        authModal.style.display = "none";
+      });
+
+      authModal.addEventListener("click", (e) => {
+        if (e.target === authModal) authModal.style.display = "none";
+      });
+
+      document.querySelectorAll(".auth-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".auth-tab").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          authMode = tab.dataset.tab;
+          registerFields.style.display = authMode === "register" ? "block" : "none";
+          authSubmitBtn.textContent = authMode === "register" ? "Tạo tài khoản" : "Đăng nhập";
+          authError.textContent = "";
+        });
+      });
+
+      function getVietnameseError(code) {
+        switch (code) {
+          case "auth/email-already-in-use":
+            return "Email này đã được đăng ký tài khoản.";
+          case "auth/invalid-email":
+            return "Địa chỉ email không hợp lệ.";
+          case "auth/weak-password":
+            return "Mật khẩu phải có ít nhất 6 ký tự.";
+          case "auth/user-not-found":
+          case "auth/wrong-password":
+          case "auth/invalid-credential":
+            return "Email hoặc mật khẩu không chính xác.";
+          case "auth/too-many-requests":
+            return "Thử sai quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.";
+          case "auth/operation-not-allowed":
+            return "Bạn chưa bật nhà cung cấp Email/Mật khẩu trong Firebase Authentication.";
+          default:
+            return "Có lỗi xảy ra (" + code + "). Vui lòng thử lại.";
+        }
+      }
+
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        authError.textContent = "";
+        authSubmitBtn.disabled = true;
+        authSubmitBtn.textContent = "Đang xử lý...";
+
+        const email = document.getElementById("authEmail").value.trim();
+        const password = document.getElementById("authPassword").value;
+        const name = document.getElementById("authName").value.trim();
+
+        try {
+          if (authMode === "register") {
+            const credential = await auth.createUserWithEmailAndPassword(email, password);
+            if (name) {
+              await credential.user.updateProfile({ displayName: name });
+              userDisplayName.textContent = name;
+            }
+          } else {
+            await auth.signInWithEmailAndPassword(email, password);
+          }
+          authModal.style.display = "none";
+          authForm.reset();
+        } catch (err) {
+          authError.textContent = getVietnameseError(err.code);
+        } finally {
+          authSubmitBtn.disabled = false;
+          authSubmitBtn.textContent = authMode === "register" ? "Tạo tài khoản" : "Đăng nhập";
+        }
+      });
+
+      btnLogout.addEventListener("click", async () => {
+        await auth.signOut();
+      });
+
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          btnOpenAuth.style.display = "none";
+          userProfile.style.display = "inline-flex";
+          userDisplayName.textContent = user.displayName || user.email;
+          window.currentUser = user;
+        } else {
+          btnOpenAuth.style.display = "inline-block";
+          userProfile.style.display = "none";
+          userDisplayName.textContent = "";
+          window.currentUser = null;
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
