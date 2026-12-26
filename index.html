@@ -473,17 +473,17 @@
   <!-- FIREBASE AUTH SDK & XỬ LÝ TÀI KHOẢN -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
     (function initAuthSystem() {
       const firebaseConfig = {
-        apiKey: "AIzaSyBTymKGi7_7UCNVuuKyNwVgTG7AAnlqX4s",
-        authDomain: "kho-luu-89ff1.firebaseapp.com",
-        projectId: "kho-luu-89ff1",
-        storageBucket: "kho-luu-89ff1.firebasestorage.app",
-        messagingSenderId: "873309634476",
-        appId: "1:873309634476:web:f0afb38c862f58041f0409",
-        measurementId: "G-5MFZ1BG747"
-      };
+  apiKey: "AIzaSyAY0D9CmgNBHetNnYsuFnRBUF9vl3FHl8s",
+  authDomain: "kho-truen.firebaseapp.com",
+  projectId: "kho-truen",
+  storageBucket: "kho-truen.firebasestorage.app",
+  messagingSenderId: "146794434244",
+  appId: "1:146794434244:web:3a10cecba2685894f88391"
+};
 
       if (!firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
@@ -596,5 +596,6 @@
       });
     })();
   </script>
+  <script src="sync.js"></script>
 </body>
 </html>
